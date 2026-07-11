@@ -16,10 +16,7 @@ Some mods need hand-written fixes on top of the automatic layer. Each loads only
 |---|---|
 | **Astrological** | Stops it overriding Beyond's sky/dimension and raises the End's height limits (-256 to 384) so both fit. |
 | **Enderscape** | Lets its decorations fill the deep End below y=0 (where they used to vanish) and widens the End's range to -64–320. |
-| **BetterEnd** | Makes its structures, plants, and spires follow Beyond's real terrain instead of floating, and yields the central island to Stellarity when both are present. |
-| **Wover** | Blocks its terrain-generator takeover while keeping its per-biome surface styling and biomes. |
-| **Stellarity** | Steps aside so its exit portal and altar build correctly, clearing the vanilla/BetterEnd pieces and default pillars first. |
-| **BCLib** | Extends its structure search down to the bottom of the End so it reaches Beyond's deep islands. |
+| **Stellarity** | Steps aside so its exit portal and altar build correctly, clearing the vanilla pieces and default pillars first. |
 | **Quark** | Points its spire generator at the real island surface instead of the empty top of the world. |
 | **Phantasm** | Adds a safety check so its dragon-mint plant skips foreign blocks instead of crashing. |
 | **Dimensional Tears** | Turns off its End liquid layer so Beyond's auroracite islands stay exposed. |
@@ -37,7 +34,7 @@ The Beyond's API is resolved from CurseForge through CurseMaven, so building is 
 ./gradlew runClient  # launch with both mods
 ```
 
-MC 1.21.1 · NeoForge 21.1.200 · mod id `isleweaver` · MIT. `the_beyond_version` in `gradle.properties` pins the API artifact (`0.0.4-InDev`).
+MC 1.21.1 · NeoForge 21.1.200 · mod id `isleweaver` · MIT. `the_beyond_version` in `gradle.properties` pins the API artifact.
 
 ## License
 

@@ -64,7 +64,7 @@ public final class BopBiomeConfigFilter {
 
         remove.forEach(candidates::remove);
         if (!remove.isEmpty()) {
-            Isleweaver.LOGGER.info("[Isleweaver] Excluded {} BoP-config-disabled End biome(s): {}",
+            Isleweaver.LOGGER.debug("[Isleweaver] Excluded {} BoP-config-disabled End biome(s): {}",
                     remove.size(),
                     remove.stream().map(k -> k.location().toString()).sorted().toList());
         }

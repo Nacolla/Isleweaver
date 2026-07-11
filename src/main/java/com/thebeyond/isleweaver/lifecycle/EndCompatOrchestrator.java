@@ -36,11 +36,11 @@ public final class EndCompatOrchestrator {
 
         Set<String> endModNamespaces = EndBiomeDiscovery.scanEndModNamespaces(server);
         if (!endModNamespaces.isEmpty()) {
-            Isleweaver.LOGGER.info("[Isleweaver] End-mod biome namespaces detected via tag: {}", endModNamespaces);
+            Isleweaver.LOGGER.debug("[Isleweaver] End-mod biome namespaces detected via tag: {}", endModNamespaces);
         }
 
         if (event.isBeyondTerrainActive()) {
-            Isleweaver.LOGGER.info("[Isleweaver] Beyond terrain is active, merging foreign End surface rules");
+            Isleweaver.LOGGER.debug("[Isleweaver] Beyond terrain is active, merging foreign End surface rules");
             SurfaceRuleMerger.mergeSurfaceRules(server, true);
             return;
         }
@@ -51,13 +51,13 @@ public final class EndCompatOrchestrator {
                 Isleweaver.LOGGER.warn("[Isleweaver] Soup mode active but no pack provides {}, End dimension will be vanilla", END_DIMENSION);
             } else {
                 List<String> sources = stack.stream().map(Resource::sourcePackId).toList();
-                Isleweaver.LOGGER.info("[Isleweaver] Soup mode: End dimension provided by {} pack(s): {}", sources.size(), sources);
+                Isleweaver.LOGGER.debug("[Isleweaver] Soup mode: End dimension provided by {} pack(s): {}", sources.size(), sources);
             }
         } catch (Exception e) {
             Isleweaver.LOGGER.warn("[Isleweaver] Failed to inspect End dimension provider stack", e);
         }
 
-        Isleweaver.LOGGER.info("[Isleweaver] Beyond terrain not active, running fallback biome injection");
+        Isleweaver.LOGGER.debug("[Isleweaver] Beyond terrain not active, running fallback biome injection");
         SurfaceRuleMerger.mergeSurfaceRules(server);
         EndBiomeInjector.injectBiomes(server);
     }
@@ -65,5 +65,6 @@ public final class EndCompatOrchestrator {
     @SubscribeEvent
     public static void onBeyondStopped(BeyondServerLifecycleEvent.Stopped event) {
         EndBiomeInjector.vanillaEndHolders = null;
+        SurfaceRuleMerger.beyondOwnedEndRule = null;
     }
 }

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EndPodiumFeatureMixin {
 
     @Inject(method = "place", at = @At("HEAD"), cancellable = true)
-    private void convergence$skipVanillaPodiumInStellarityCombo(
+    private void isleweaver$skipVanillaPodiumInStellarityCombo(
             FeaturePlaceContext<NoneFeatureConfiguration> ctx,
             CallbackInfoReturnable<Boolean> cir) {
 

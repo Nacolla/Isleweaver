@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class DimensionalTearsOceanFeatureMixin {
 
     @Inject(method = "place", at = @At("HEAD"), cancellable = true, remap = false)
-    private void convergence$cancelDTOceanLayer(
+    private void isleweaver$cancelDTOceanLayer(
             FeaturePlaceContext<?> context,
             CallbackInfoReturnable<Boolean> cir) {
         cir.setReturnValue(false);

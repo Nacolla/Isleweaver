@@ -58,13 +58,13 @@ public final class EndFeatureOrderNormalizer {
             }
             if (changed) {
                 ((BiomeGenerationSettingsAccessor) (Object) gs)
-                        .convergence$setFeatures(List.copyOf(newSteps));
+                        .isleweaver$setFeatures(List.copyOf(newSteps));
                 reordered++;
             }
         }
 
         String cycleAfter = findCycle(biomes, maxSteps);
-        Isleweaver.LOGGER.info(
+        Isleweaver.LOGGER.debug(
                 "[CycleFix] End feature order normalised: {} biome(s) reordered. cycle after={}",
                 reordered, cycleAfter == null ? "none" : cycleAfter);
     }

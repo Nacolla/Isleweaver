@@ -66,7 +66,7 @@ public final class EndBiomeDiscovery {
         BopBiomeConfigFilter.filterDisabled(candidates);
 
         if (candidates.isEmpty()) {
-            Isleweaver.LOGGER.info("[Isleweaver] No End biomes found via tags, nothing to auto-discover");
+            Isleweaver.LOGGER.debug("[Isleweaver] No End biomes found via tags, nothing to auto-discover");
             return;
         }
 
@@ -74,11 +74,17 @@ public final class EndBiomeDiscovery {
 
         Set<String> namespaces = foreignNamespaces(candidates.values());
         if (injected > 0) {
-            Isleweaver.LOGGER.info("[Isleweaver] Auto-discovered {} End biome(s) from tags and injected into tainted pool. " +
+            Isleweaver.LOGGER.debug("[Isleweaver] Auto-discovered {} End biome(s) from tags and injected into tainted pool. " +
                     "Contributing mod namespaces: {}", injected, namespaces);
         } else {
-            Isleweaver.LOGGER.info("[Isleweaver] All tagged End biomes already present in biome pools, nothing new to inject. " +
+            Isleweaver.LOGGER.debug("[Isleweaver] All tagged End biomes already present in biome pools, nothing new to inject. " +
                     "Contributing mod namespaces: {}", namespaces);
+        }
+
+        if (Isleweaver.LOGGER.isDebugEnabled()) {
+            List<String> ids = candidates.keySet().stream()
+                    .map(k -> k.location().toString()).sorted().toList();
+            Isleweaver.LOGGER.debug("[Isleweaver] End discovery placed {} biome(s) into the pool: {}", ids.size(), ids);
         }
     }
 

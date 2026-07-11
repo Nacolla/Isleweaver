@@ -26,25 +26,25 @@ public abstract class SpiralSpireGeneratorMixin {
     @Shadow(remap = false)
     public abstract void makeSpike(WorldGenRegion world, ChunkGenerator chunk, Random rand, BlockPos pos);
 
-    private static Field convergence$biomesField;
-    private static Field convergence$radiusField;
-    private static Method convergence$canSpawnMethod;
-    private static boolean convergence$reflectInit;
-    private static boolean convergence$reflectOk;
+    private static Field isleweaver$biomesField;
+    private static Field isleweaver$radiusField;
+    private static Method isleweaver$canSpawnMethod;
+    private static boolean isleweaver$reflectInit;
+    private static boolean isleweaver$reflectOk;
 
-    private static boolean convergence$initReflect() {
-        if (convergence$reflectInit) return convergence$reflectOk;
-        convergence$reflectInit = true;
+    private static boolean isleweaver$initReflect() {
+        if (isleweaver$reflectInit) return isleweaver$reflectOk;
+        isleweaver$reflectInit = true;
         try {
             Class<?> module = Class.forName("org.violetmoon.quark.content.world.module.SpiralSpiresModule");
-            convergence$biomesField = module.getField("biomes");
-            convergence$radiusField = module.getField("radius");
-            convergence$canSpawnMethod = convergence$biomesField.getType().getMethod("canSpawn", Holder.class);
-            convergence$reflectOk = true;
+            isleweaver$biomesField = module.getField("biomes");
+            isleweaver$radiusField = module.getField("radius");
+            isleweaver$canSpawnMethod = isleweaver$biomesField.getType().getMethod("canSpawn", Holder.class);
+            isleweaver$reflectOk = true;
         } catch (Throwable t) {
-            convergence$reflectOk = false;
+            isleweaver$reflectOk = false;
         }
-        return convergence$reflectOk;
+        return isleweaver$reflectOk;
     }
 
     @Inject(
@@ -53,17 +53,17 @@ public abstract class SpiralSpireGeneratorMixin {
         cancellable = true,
         remap = false
     )
-    private void convergence$sampleBiomeAtLandingY(
+    private void isleweaver$sampleBiomeAtLandingY(
             BlockPos src, ChunkGenerator generator, Random random,
             BlockPos chunkCorner, WorldGenRegion world, CallbackInfo ci) {
 
-        if (!convergence$initReflect()) return;
+        if (!isleweaver$initReflect()) return;
 
         int radius;
         Object biomesConfig;
         try {
-            radius = convergence$radiusField.getInt(null);
-            biomesConfig = convergence$biomesField.get(null);
+            radius = isleweaver$radiusField.getInt(null);
+            biomesConfig = isleweaver$biomesField.get(null);
         } catch (Throwable t) {
             return;
         }
@@ -88,7 +88,7 @@ public abstract class SpiralSpireGeneratorMixin {
         Holder<Biome> biome = world.getBiomeManager().getBiome(pos);
         boolean ok;
         try {
-            ok = (Boolean) convergence$canSpawnMethod.invoke(biomesConfig, biome);
+            ok = (Boolean) isleweaver$canSpawnMethod.invoke(biomesConfig, biome);
         } catch (Throwable t) {
             ok = false;
         }

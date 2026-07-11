@@ -24,7 +24,7 @@ public abstract class ZetaGeneratorGetBiomeMixin {
         cancellable = true,
         remap = false
     )
-    private void convergence$sampleAtSurfaceInEnd(
+    private void isleweaver$sampleAtSurfaceInEnd(
             LevelAccessor world, BlockPos pos, boolean offset,
             CallbackInfoReturnable<Holder<Biome>> cir) {
 

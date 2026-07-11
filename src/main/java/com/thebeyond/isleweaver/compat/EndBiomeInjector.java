@@ -71,7 +71,7 @@ public final class EndBiomeInjector {
         } else if (biomeSource instanceof TheEndBiomeSource) {
             setupVanillaEnd(biomeSource, registryAccess);
         } else {
-            Isleweaver.LOGGER.info("[Isleweaver] End biome source is {} (unhandled type), skipping injection",
+            Isleweaver.LOGGER.debug("[Isleweaver] End biome source is {} (unhandled type), skipping injection",
                     biomeSource.getClass().getSimpleName());
         }
     }
@@ -138,7 +138,7 @@ public final class EndBiomeInjector {
                 .collect(ImmutableSet.toImmutableSet());
         ((BiomeSource) multiNoise).possibleBiomes = Suppliers.memoize(() -> allBiomes);
 
-        Isleweaver.LOGGER.info("[Isleweaver] Injected {} Beyond biomes into End MultiNoiseBiomeSource ({} total)",
+        Isleweaver.LOGGER.debug("[Isleweaver] Injected {} Beyond biomes into End MultiNoiseBiomeSource ({} total)",
                 added, merged.size());
     }
 
@@ -166,7 +166,7 @@ public final class EndBiomeInjector {
         ImmutableSet<Holder<Biome>> finalBiomes = ImmutableSet.copyOf(allBiomes);
         biomeSource.possibleBiomes = Suppliers.memoize(() -> finalBiomes);
 
-        Isleweaver.LOGGER.info("[Isleweaver] Set up vanilla End biome injection (TheEndBiomeSourceMixin active)");
+        Isleweaver.LOGGER.debug("[Isleweaver] Set up vanilla End biome injection (TheEndBiomeSourceMixin active)");
     }
 
     private static int tryAdd(List<Pair<Climate.ParameterPoint, Holder<Biome>>> merged,

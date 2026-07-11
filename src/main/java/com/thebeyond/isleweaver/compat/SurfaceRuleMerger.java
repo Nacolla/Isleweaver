@@ -45,6 +45,8 @@ public final class SurfaceRuleMerger {
             ResourceKey.create(Registries.NOISE_SETTINGS,
                     ResourceLocation.fromNamespaceAndPath(BEYOND_NAMESPACE, "the_end"));
 
+    public static volatile SurfaceRules.RuleSource beyondOwnedEndRule;
+
     private SurfaceRuleMerger() {}
 
     public static void mergeSurfaceRules(MinecraftServer server, boolean beyondActive) {
@@ -59,7 +61,7 @@ public final class SurfaceRuleMerger {
 
         ChunkGenerator chunkGenerator = endStem.generator();
         if (!(chunkGenerator instanceof NoiseBasedChunkGenerator noiseGen)) {
-            Isleweaver.LOGGER.info("[Isleweaver] End generator is not NoiseBasedChunkGenerator, skipping surface rule merge");
+            Isleweaver.LOGGER.debug("[Isleweaver] End generator is not NoiseBasedChunkGenerator, skipping surface rule merge");
             return;
         }
 
@@ -70,7 +72,7 @@ public final class SurfaceRuleMerger {
         SurfaceRules.RuleSource beyondRule;
         if (externalTerrain) {
             beyondRule = buildExternalTerrainRules();
-            Isleweaver.LOGGER.info("[Isleweaver] Using wider surface rule thresholds for external terrain (Enderscape)");
+            Isleweaver.LOGGER.debug("[Isleweaver] Using wider surface rule thresholds for external terrain (Enderscape)");
         } else {
             Registry<NoiseGeneratorSettings> noiseRegistry = registryAccess.registryOrThrow(Registries.NOISE_SETTINGS);
             NoiseGeneratorSettings beyondEnd = noiseRegistry.get(BEYOND_END_SETTINGS);
@@ -78,8 +80,8 @@ public final class SurfaceRuleMerger {
                 Isleweaver.LOGGER.warn("[Isleweaver] Beyond End noise settings not found, skipping surface rule merge");
                 return;
             }
-            beyondRule = ((NoiseGeneratorSettingsAccessor) (Object) beyondEnd).convergence$getSurfaceRule();
-            Isleweaver.LOGGER.info("[Isleweaver] Using default surface rule thresholds for Beyond/vanilla terrain");
+            beyondRule = ((NoiseGeneratorSettingsAccessor) (Object) beyondEnd).isleweaver$getSurfaceRule();
+            Isleweaver.LOGGER.debug("[Isleweaver] Using default surface rule thresholds for Beyond/vanilla terrain");
         }
 
         // the first rule that answers wins, so the Beyond's goes first and the active one, which mods inject into, goes last
@@ -91,19 +93,27 @@ public final class SurfaceRuleMerger {
                     new BeyondSurfaceRuleContributionEvent(server, registryAccess, endBiomeSource);
             NeoForge.EVENT_BUS.post(contribEvent);
             allRules.addAll(contribEvent.getContributions());
-            // TerraBlender's rules go before the foreign ones, or plain end stone would cover Biomes O' Plenty's algal end stone
-            allRules.addAll(collectTerraBlenderEndRules());
-            allRules.addAll(collectForeignNoiseSettingsRules(server, registryAccess));
+            // a foreign rule that names no biome would paint the Beyond's islands, so only its clauses with a biome come in
+            for (SurfaceRules.RuleSource tb : collectTerraBlenderEndRules()) {
+                allRules.addAll(SurfaceRuleOrdering.biomeGuardedClausesOf(tb, registryAccess));
+            }
+            for (SurfaceRules.RuleSource foreign : collectForeignNoiseSettingsRules(server, registryAccess)) {
+                allRules.addAll(SurfaceRuleOrdering.biomeGuardedClausesOf(foreign, registryAccess));
+            }
         }
 
         SurfaceRules.RuleSource activePre = activeSettings.surfaceRule();
         allRules.add(activePre);
 
-        SurfaceRules.RuleSource mergedRule = SurfaceRuleOrdering.bubbleTerminatorsLast(
-                SurfaceRules.sequence(allRules.toArray(new SurfaceRules.RuleSource[0])));
+        SurfaceRules.RuleSource sequenced =
+                SurfaceRules.sequence(allRules.toArray(new SurfaceRules.RuleSource[0]));
+        // the merged rule covers every biome, so only clauses tied to a biome may jump ahead of a foreign filler
+        SurfaceRules.RuleSource mergedRule = SurfaceRuleOrdering.bubbleTerminatorsLast(sequenced, true);
 
-        ((NoiseGeneratorSettingsAccessor) (Object) activeSettings).convergence$setSurfaceRule(mergedRule);
-        Isleweaver.LOGGER.info("[Isleweaver] Merged surface rules into End generator settings");
+        ((NoiseGeneratorSettingsAccessor) (Object) activeSettings).isleweaver$setSurfaceRule(mergedRule);
+        beyondOwnedEndRule = beyondActive ? mergedRule : null;
+        Isleweaver.LOGGER.debug("[Isleweaver] Merged surface rules into End generator settings (terminator reorder: {})",
+                mergedRule == sequenced ? "no change" : "fillers sunk after biome-guarded clauses");
     }
 
     public static void mergeSurfaceRules(MinecraftServer server) {
@@ -124,10 +134,10 @@ public final class SurfaceRuleMerger {
         NoiseGeneratorSettings vanillaEndSettings = noiseRegistry.get(vanillaEnd);
         if (vanillaEndSettings != null) {
             SurfaceRules.RuleSource rule = ((NoiseGeneratorSettingsAccessor) (Object) vanillaEndSettings)
-                    .convergence$getSurfaceRule();
+                    .isleweaver$getSurfaceRule();
             if (rule != null && seen.add(rule.toString())) {
                 foreignRules.add(rule);
-                Isleweaver.LOGGER.info("[Isleweaver] Extracted surface rules from minecraft:end noise settings (may contain foreign mod overrides)");
+                Isleweaver.LOGGER.debug("[Isleweaver] Extracted surface rules from minecraft:end noise settings (may contain foreign mod overrides)");
             }
         }
 
@@ -146,10 +156,10 @@ public final class SurfaceRuleMerger {
             if (!path.contains("end")) continue;
 
             SurfaceRules.RuleSource rule = ((NoiseGeneratorSettingsAccessor) (Object) entry.getValue())
-                    .convergence$getSurfaceRule();
+                    .isleweaver$getSurfaceRule();
             if (rule != null) {
                 foreignRules.add(rule);
-                Isleweaver.LOGGER.info("[Isleweaver] Extracted surface rules from {} noise settings", key.location());
+                Isleweaver.LOGGER.debug("[Isleweaver] Extracted surface rules from {} noise settings", key.location());
             }
         }
 
@@ -177,7 +187,7 @@ public final class SurfaceRuleMerger {
                 }
             }
             if (!out.isEmpty()) {
-                Isleweaver.LOGGER.info(
+                Isleweaver.LOGGER.debug(
                         "[Isleweaver] Captured {} TerraBlender END surface rule(s) from namespaces {}",
                         out.size(), namespaces);
             }
@@ -212,7 +222,7 @@ public final class SurfaceRuleMerger {
                 if (rule == null || !seen.add(rule.toString())) continue;
                 out.add(rule);
                 String rs = rule.toString();
-                Isleweaver.LOGGER.info(
+                Isleweaver.LOGGER.debug(
                         "[Isleweaver] Captured minecraft:end surface_rule from pack '{}' "
                                 + "(len={} hasStellarity={} hasPhantasm={})",
                         res.sourcePackId(), rs.length(),
