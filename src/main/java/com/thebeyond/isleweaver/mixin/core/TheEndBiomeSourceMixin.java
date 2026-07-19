@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+// priority 500 lands our injection before Phantasm (900) and UnusualEnd (1000)
 @Mixin(value = TheEndBiomeSource.class, priority = 500)
 public class TheEndBiomeSourceMixin {
 
@@ -34,6 +35,7 @@ public class TheEndBiomeSourceMixin {
         int sectionZ = SectionPos.blockToSectionCoord(blockZ);
         if ((long) sectionX * (long) sectionX + (long) sectionZ * (long) sectionZ <= 4096L) return;
 
+        // vanilla picks its biomes from the erosion at the chunk's centre, so ours read it at the same spot
         int j1 = (sectionX * 2 + 1) * 8;
         int k1 = (sectionZ * 2 + 1) * 8;
         double erosion = sampler.erosion().compute(
@@ -52,6 +54,10 @@ public class TheEndBiomeSourceMixin {
         } else if (original.is(Biomes.END_BARRENS)) {
             if (erosion < -0.1 && holders.thePaths != null) {
                 cir.setReturnValue(holders.thePaths);
+            }
+        } else if (original.is(Biomes.END_MIDLANDS)) {
+            if (holders.fumaroleUplands != null) {
+                cir.setReturnValue(holders.fumaroleUplands);
             }
         }
     }

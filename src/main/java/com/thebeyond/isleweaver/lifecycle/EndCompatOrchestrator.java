@@ -4,6 +4,7 @@ import com.thebeyond.api.event.BeyondServerLifecycleEvent;
 import com.thebeyond.isleweaver.Isleweaver;
 import com.thebeyond.isleweaver.compat.EndBiomeDiscovery;
 import com.thebeyond.isleweaver.compat.EndBiomeInjector;
+import com.thebeyond.isleweaver.compat.EndFeatureOrderNormalizer;
 import com.thebeyond.isleweaver.compat.SurfaceRuleMerger;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -60,6 +61,8 @@ public final class EndCompatOrchestrator {
         Isleweaver.LOGGER.debug("[Isleweaver] Beyond terrain not active, running fallback biome injection");
         SurfaceRuleMerger.mergeSurfaceRules(server);
         EndBiomeInjector.injectBiomes(server);
+        // IsleweaverLifecycle only does this on the Beyond's terrain, and without it the game can crash over the feature order
+        EndFeatureOrderNormalizer.apply(server);
     }
 
     @SubscribeEvent
