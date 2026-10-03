@@ -27,6 +27,8 @@ public final class IsleweaverLifecycle {
         com.thebeyond.isleweaver.compat.phantasm.PhantasmProfiles.register();
         com.thebeyond.isleweaver.compat.unusualend.UnusualEndStructureProfiles.register();
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.register();
+        com.thebeyond.isleweaver.compat.enderscape.EnderscapeStructureProfiles.register();
+        com.thebeyond.isleweaver.compat.dungeons_and_taverns.DungeonsAndTavernsProfiles.register();
     }
 
     @SubscribeEvent
@@ -56,6 +58,7 @@ public final class IsleweaverLifecycle {
     @SubscribeEvent
     public static void onBeyondAboutToStart(BeyondServerLifecycleEvent.AboutToStart event) {
         if (!event.isBeyondTerrainActive()) return;
+        com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.warmUp(event.getServer());
         if (ModList.get().isLoaded("enderscape")) {
             PlacedFeatureRewriter.rewrite(event.getServer());
         }

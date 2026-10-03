@@ -17,7 +17,11 @@ public final class PhantasmProfiles {
 
         BeyondForeignStructureProfiles.register(
                 ResourceLocation.fromNamespaceAndPath(MOD, "obsidian_tower"),
-                StructureIntegrationProfile.builder(Anchor.SEATED).build());
+                StructureIntegrationProfile.builder(Anchor.FLOATING)
+                        .carve(false)
+                        .selfHollowing(true)
+                        .floatEnvelope(57)
+                        .build());
 
         Isleweaver.LOGGER.debug("[Isleweaver] Registered End's Phantasm End structure integration profiles (1).");
     }

@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.SurfaceRules;
 import java.util.ArrayList;
 import java.util.List;
 
-// The rule records are package-private, so these helpers work on the codec JSON
+// The rule records are package-private, so these helpers work on the codec JSON (openTransientRules aside)
 public final class SurfaceRuleOrdering {
     private SurfaceRuleOrdering() {}
 
@@ -26,6 +26,10 @@ public final class SurfaceRuleOrdering {
     private static final String CONDITION_TYPE = "minecraft:condition";
     private static final String BIOME_TYPE = "minecraft:biome";
     private static final String BLOCK_TYPE = "minecraft:block";
+    private static final String LITHOSTITCHED_TRANSIENT =
+            "dev.worldgen.lithostitched.impl.worldgen.surface.rule.TransientMergedRule";
+    private static final Class<?> SEQUENCE_CLASS =
+            SurfaceRules.sequence(SurfaceRules.bandlands(), SurfaceRules.bandlands()).getClass();
 
     // a filler answers for every block, so a clause left behind it would never run
     public static SurfaceRules.RuleSource bubbleTerminatorsLast(SurfaceRules.RuleSource rule, boolean confineToBiomeGuarded) {
@@ -124,7 +128,7 @@ public final class SurfaceRuleOrdering {
         List<SurfaceRules.RuleSource> out = new ArrayList<>();
         DynamicOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, registryAccess);
 
-        JsonElement activeJson = encode(active, ops, "active End surface rule");
+        JsonElement activeJson = encode(openTransientRules(active), ops, "active End surface rule");
         if (activeJson == null) {
             Isleweaver.LOGGER.warn("[Isleweaver] surface-rule codec introspection unavailable, could not encode the "
                     + "active End rule; foreign biome clauses NOT spliced this run (foreign biomes keep no skin block)");
@@ -147,6 +151,34 @@ public final class SurfaceRuleOrdering {
         Isleweaver.LOGGER.debug("[Isleweaver] surface-rule codec scan: {} biome-guarded clause(s) found in active, "
                 + "kept {} not already in Beyond's merge", biomeClauses.size(), out.size());
         return out;
+    }
+
+    // Lithostitched's TransientMergedRule encodes only the rule it started from, so its additions are read by reflection here
+    static SurfaceRules.RuleSource openTransientRules(SurfaceRules.RuleSource rule) {
+        List<SurfaceRules.RuleSource> parts = new ArrayList<>();
+        try {
+            if (!openInto(rule, parts) || parts.isEmpty()) return rule;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Isleweaver.LOGGER.warn("[Isleweaver] could not open Lithostitched surface additions,"
+                    + " their biome clauses are not re-asserted", e);
+            return rule;
+        }
+        Isleweaver.LOGGER.info("[Isleweaver] opened Lithostitched surface additions for the End scan ({} rule(s))", parts.size());
+        return SurfaceRules.sequence(parts.toArray(new SurfaceRules.RuleSource[0]));
+    }
+
+    private static boolean openInto(SurfaceRules.RuleSource rule, List<SurfaceRules.RuleSource> out)
+            throws ReflectiveOperationException {
+        boolean transientRule = rule.getClass().getName().equals(LITHOSTITCHED_TRANSIENT);
+        if (!transientRule && rule.getClass() != SEQUENCE_CLASS) {
+            out.add(rule);
+            return false;
+        }
+        java.lang.reflect.Method parts = rule.getClass().getDeclaredMethod(transientRule ? "rules" : "sequence");
+        parts.setAccessible(true);
+        boolean opened = transientRule;
+        for (Object part : (List<?>) parts.invoke(rule)) opened |= openInto((SurfaceRules.RuleSource) part, out);
+        return opened;
     }
 
     public static List<SurfaceRules.RuleSource> biomeGuardedClausesOf(

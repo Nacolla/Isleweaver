@@ -51,6 +51,14 @@ versionRange="[${the_beyond_version},)"
 ordering="AFTER"
 side="BOTH"
 
+# Enderscape loads after this mod and uses TerraBlender's End registry in its constructor, so TerraBlender has to come first
+[[dependencies.${mod_id}]]
+modId="terrablender"
+type="optional"
+versionRange="*"
+ordering="AFTER"
+side="BOTH"
+
 [[dependencies.${mod_id}]]
 modId="astrological"
 type="optional"

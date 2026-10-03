@@ -1,5 +1,6 @@
 package com.thebeyond.isleweaver.compat;
 
+import com.mojang.datafixers.util.Pair;
 import com.thebeyond.api.event.BeyondBiomeDiscoveryEvent;
 import com.thebeyond.api.worldgen.BeyondBiomeTagScanRegistry;
 import com.thebeyond.api.worldgen.BeyondEndBiomeSourceApi;
@@ -14,12 +15,15 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.random.WeightedEntry;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.TheEndBiomeSource;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.neoforged.neoforge.common.NeoForge;
 
+import java.lang.reflect.RecordComponent;
 import java.util.*;
 
 public final class EndBiomeDiscovery {
@@ -59,6 +63,8 @@ public final class EndBiomeDiscovery {
             collectFromTag(biomeRegistry, extraTag, candidates);
         }
         collectFromVanillaEndBiomeSource(registryAccess, biomeRegistry, candidates);
+        int fromTerraBlender = collectFromTerraBlender(biomeRegistry, candidates);
+        int fromLithostitched = collectFromLithostitched(registryAccess, candidates);
 
         NeoForge.EVENT_BUS.post(new BeyondBiomeDiscoveryEvent(server, biomeRegistry, candidates));
 
@@ -71,6 +77,8 @@ public final class EndBiomeDiscovery {
         }
 
         int injected = beyondSource.injectBiomesIntoTaintedPool(candidates.values());
+        Isleweaver.LOGGER.info("[Isleweaver] End biomes for the Beyond pool: {} new of {} found"
+                + " (TerraBlender {}, Lithostitched {})", injected, candidates.size(), fromTerraBlender, fromLithostitched);
 
         Set<String> namespaces = foreignNamespaces(candidates.values());
         if (injected > 0) {
@@ -109,6 +117,67 @@ public final class EndBiomeDiscovery {
         Iterable<Holder<Biome>> entries = registry.getTagOrEmpty(tag);
         for (Holder<Biome> holder : entries) {
             holder.unwrapKey().ifPresent(key -> out.putIfAbsent(key, holder));
+        }
+    }
+
+    // TerraBlender hands its End biomes only to a TheEndBiomeSource it initializes itself, which the Beyond's End never is
+    private static int collectFromTerraBlender(Registry<Biome> registry, Map<ResourceKey<Biome>, Holder<Biome>> out) {
+        Class<?> endRegistry;
+        try {
+            endRegistry = Class.forName("terrablender.api.EndBiomeRegistry");
+        } catch (ClassNotFoundException e) {
+            return 0;
+        }
+        int before = out.size();
+        for (String getter : new String[]{"getHighlandsBiomes", "getMidlandsBiomes", "getEdgeBiomes", "getIslandBiomes"}) {
+            try {
+                if (!(endRegistry.getMethod(getter).invoke(null) instanceof List<?> entries)) continue;
+                for (Object entry : entries) {
+                    if (entry instanceof WeightedEntry.Wrapper<?> w && w.data() instanceof ResourceKey<?> k) {
+                        ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, k.location());
+                        registry.getHolder(key).ifPresent(h -> out.putIfAbsent(key, h));
+                    }
+                }
+            } catch (Throwable t) {
+                Isleweaver.LOGGER.warn("[Isleweaver] TerraBlender End biome read failed at {}", getter, t);
+            }
+        }
+        return out.size() - before;
+    }
+
+    private static final ResourceKey<Registry<Object>> LITHOSTITCHED_INJECTORS =
+            ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("lithostitched", "biome_injector"));
+
+    // Lithostitched may not inject into the Beyond's source (#lithostitched:cannot_inject_into), so its biomes join the pool here
+    private static int collectFromLithostitched(RegistryAccess access, Map<ResourceKey<Biome>, Holder<Biome>> out) {
+        Optional<Registry<Object>> injectors = access.registry(LITHOSTITCHED_INJECTORS);
+        if (injectors.isEmpty()) return 0;
+        int before = out.size();
+        for (Object injector : injectors.get()) {
+            try {
+                if (!(injector instanceof Record record)
+                        || !LevelStem.END.equals(record.getClass().getMethod("dimension").invoke(record))) continue;
+                for (RecordComponent component : record.getClass().getRecordComponents()) {
+                    Object value = component.getAccessor().invoke(record);
+                    if (value instanceof Climate.ParameterList<?> points) {
+                        for (Pair<Climate.ParameterPoint, ?> point : points.values()) addBiome(point.getSecond(), out);
+                    } else {
+                        addBiome(value, out);
+                    }
+                }
+            } catch (Throwable t) {
+                Isleweaver.LOGGER.warn("[Isleweaver] Lithostitched biome injector read failed for {}",
+                        injector.getClass().getName(), t);
+            }
+        }
+        return out.size() - before;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void addBiome(Object value, Map<ResourceKey<Biome>, Holder<Biome>> out) {
+        if (value instanceof Holder<?> holder && holder.isBound() && holder.value() instanceof Biome) {
+            Holder<Biome> biome = (Holder<Biome>) holder;
+            biome.unwrapKey().ifPresent(key -> out.putIfAbsent(key, biome));
         }
     }
 

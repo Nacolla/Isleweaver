@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+// some mods put their own End rules in at the end of createLevels, so priority 1500 comes after them and restores ours
 @Mixin(value = MinecraftServer.class, priority = 1500)
 public abstract class EndSurfaceRuleReassertMixin {
 
@@ -32,7 +33,11 @@ public abstract class EndSurfaceRuleReassertMixin {
         Registry<LevelStem> dimensions = registryAccess().registryOrThrow(Registries.LEVEL_STEM);
         LevelStem endStem = dimensions.get(LevelStem.END);
         if (endStem == null) return;
-        if (!(endStem.generator().getBiomeSource() instanceof BeyondEndBiomeSourceApi)) return;
+        if (!(endStem.generator().getBiomeSource() instanceof BeyondEndBiomeSourceApi)) {
+            Isleweaver.LOGGER.warn("[Isleweaver] The End biome source became {} after the surface merge,"
+                    + " End surface rules not re-asserted", endStem.generator().getBiomeSource().getClass().getName());
+            return;
+        }
         if (!(endStem.generator() instanceof NoiseBasedChunkGenerator noiseGen)) return;
 
         NoiseGeneratorSettings settings = noiseGen.generatorSettings().value();
@@ -40,6 +45,7 @@ public abstract class EndSurfaceRuleReassertMixin {
         SurfaceRules.RuleSource active = accessor.isleweaver$getSurfaceRule();
         if (active == beyondRule) return;
 
+        // only the foreign clauses that name a biome stay, since the others would repaint the Beyond's islands
         java.util.List<SurfaceRules.RuleSource> foreignBiome =
                 com.thebeyond.isleweaver.compat.SurfaceRuleOrdering.foreignBiomeClausesNotIn(active, beyondRule, registryAccess());
         SurfaceRules.RuleSource result;
@@ -52,7 +58,7 @@ public abstract class EndSurfaceRuleReassertMixin {
             result = SurfaceRules.sequence(arr);
         }
         accessor.isleweaver$setSurfaceRule(result);
-        Isleweaver.LOGGER.debug(
+        Isleweaver.LOGGER.info(
                 "[Isleweaver] Beyond owns minecraft:the_end, re-asserted merged End surface rule at createLevels TAIL; "
                         + "preserved {} foreign biome-guarded surface clause(s), dropped foreign unconditional globals.",
                 foreignBiome.size());
