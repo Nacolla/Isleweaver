@@ -29,10 +29,12 @@ public final class IsleweaverLifecycle {
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.register();
         com.thebeyond.isleweaver.compat.enderscape.EnderscapeStructureProfiles.register();
         com.thebeyond.isleweaver.compat.dungeons_and_taverns.DungeonsAndTavernsProfiles.register();
+        com.thebeyond.isleweaver.compat.wover.WoverBiomeTagRegistration.register();
     }
 
     @SubscribeEvent
     public static void onBeyondSurfaceRuleContribution(BeyondSurfaceRuleContributionEvent event) {
+        com.thebeyond.isleweaver.compat.wover.WoverSurfaceRuleContributor.onBeyondSurfaceRuleContribution(event);
         FabricEndBiomeSurfaceContributor.onBeyondSurfaceRuleContribution(event);
     }
 
@@ -61,6 +63,9 @@ public final class IsleweaverLifecycle {
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.warmUp(event.getServer());
         if (ModList.get().isLoaded("enderscape")) {
             PlacedFeatureRewriter.rewrite(event.getServer());
+        }
+        if (ModList.get().isLoaded("betterend")) {
+            com.thebeyond.isleweaver.compat.betterend.BetterEndVegetationThrottle.apply(event.getServer());
         }
         EndFeatureHeightmapFix.apply(event.getServer());
         EndFeatureOrderNormalizer.apply(event.getServer());

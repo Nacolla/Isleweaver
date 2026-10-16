@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 public final class Isleweaver {
     public static final String MODID = "isleweaver";
     public static final Logger LOGGER = LogUtils.getLogger();
+    public static boolean TRACE = false;
 
     public Isleweaver(IEventBus modEventBus, ModContainer modContainer) {
         com.thebeyond.isleweaver.compat.unusualend.WarpedReefMacroRegion.register();

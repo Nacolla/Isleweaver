@@ -91,7 +91,7 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
                 if (pancakeTop == Integer.MIN_VALUE) {
                     the_beyond$hosted.set(Boolean.FALSE);
                     cir.setReturnValue(Optional.empty());
-                    if (the_beyond$loggedFallback.add("no-pancake@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+                    if (Isleweaver.TRACE && the_beyond$loggedFallback.add("no-pancake@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                             && the_beyond$loggedFallback.size() <= 40) {
                         Isleweaver.LOGGER.debug("[Isleweaver][MES] {} REJECTED: no pancake with enough footprint coverage (would float) chunk=[{},{}]",
                                 key, context.chunkPos().x, context.chunkPos().z);
@@ -105,7 +105,7 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
                 if (seat[1] < need) {
                     the_beyond$hosted.set(Boolean.FALSE);
                     cir.setReturnValue(Optional.empty());
-                    if (the_beyond$loggedFallback.add("thin@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+                    if (Isleweaver.TRACE && the_beyond$loggedFallback.add("thin@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                             && the_beyond$loggedFallback.size() <= 40) {
                         Isleweaver.LOGGER.debug("[Isleweaver][MES] {} REJECTED: hull footprint [{},{}..{},{}] covers only {}% of one layer (needs {}%) chunk=[{},{}]",
                                 key, plan.minX(), plan.minZ(), plan.maxX(), plan.maxZ(), seat[1], need,
@@ -142,7 +142,7 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
             int from = pieces.get(0).getBoundingBox().minY();
             BoundingBox real = the_beyond$hullFootprint(pieces);
             BoundingBox pred = the_beyond$predictedFootprint(context);
-            if (real != null && the_beyond$logged.add("plan@" + key)) {
+            if (real != null && Isleweaver.TRACE && the_beyond$logged.add("plan@" + key)) {
                 boolean fits = pred.minX() <= real.minX() && pred.maxX() >= real.maxX()
                         && pred.minZ() <= real.minZ() && pred.maxZ() >= real.maxZ();
                 Isleweaver.LOGGER.debug("[Isleweaver][MES] {} footprint predicted=[{},{}..{},{}] real=[{},{}..{},{}] covers={}",
@@ -167,7 +167,7 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
                 return;
             }
             for (PoolElementStructurePiece p : pieces) p.move(0, dy, 0);
-            if (the_beyond$loggedDistributed.add("resink@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+            if (Isleweaver.TRACE && the_beyond$loggedDistributed.add("resink@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                     && the_beyond$loggedDistributed.size() <= 40) {
                 Isleweaver.LOGGER.debug("[Isleweaver][MES] {} EMBEDDED re-sunk after burying: {} -> {} (dy={} layerTop={} cover={}% thick={} sink={}/{} pancakeTop={} anchor={}) chunk=[{},{}]",
                         key, from, to, dy, layerTop, cover, thick, sink, want, pancakeTop, anchor,
@@ -323,7 +323,7 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
                             int sunkY = Math.max(minY, Math.min(maxY, pancakeTop - IsleweaverConfig.MEGASHIP_SINK_DEPTH.get()));
                             placeAt = new BlockPos(startPos.getX(), sunkY, startPos.getZ());
                             heightmap = Optional.empty();
-                            if (the_beyond$loggedDistributed.add("sink@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+                            if (Isleweaver.TRACE && the_beyond$loggedDistributed.add("sink@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                                     && the_beyond$loggedDistributed.size() <= 40) {
                                 Isleweaver.LOGGER.debug("[Isleweaver][MES] {} EMBEDDED sunk -> Y={} (pancakeTop={} depth={}) chunk=[{},{}]",
                                         key, sunkY, pancakeTop, IsleweaverConfig.MEGASHIP_SINK_DEPTH.get(), context.chunkPos().x, context.chunkPos().z);
@@ -341,13 +341,13 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
                             placeAt = new BlockPos(startPos.getX(), picked, startPos.getZ());
                             heightmap = Optional.empty();
                             BeyondForeignStructureProfiles.markLayerDistributed(key, context.chunkPos().toLong());
-                            if (key != null && the_beyond$loggedDistributed.add(key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+                            if (Isleweaver.TRACE && key != null && the_beyond$loggedDistributed.add(key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                                     && the_beyond$loggedDistributed.size() <= 40) {
                                 Isleweaver.LOGGER.debug("[Isleweaver][MES] {} grounded -> Y={} r={} cover={}% topmostLayer={} layers={}valid/{}total chosenLayerTop={} chunk=[{},{}]",
                                         key, picked, coverR, g.coverPct(), g.topmostLayerY(), g.validLayers(), g.totalLayers(), g.chosenLayerTop(), context.chunkPos().x, context.chunkPos().z);
                             }
                         } else {
-                            if (key != null && the_beyond$loggedFallback.add("reject@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+                            if (Isleweaver.TRACE && key != null && the_beyond$loggedFallback.add("reject@" + key + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                                     && the_beyond$loggedFallback.size() <= 40) {
                                 Isleweaver.LOGGER.debug("[Isleweaver][MES] {} REJECTED (grounded, {}): r={} topmostLayer={} layers=0valid/{}total chunk=[{},{}]",
                                         key, picked == Integer.MIN_VALUE ? "voidy/split" : "y-allowance(" + picked + " vs " + minY + ".." + maxY + ")",
@@ -375,7 +375,7 @@ public abstract class GenericJigsawStructureMixin implements MesHostedStructure 
     private static void the_beyond$logFallback(Structure.GenerationContext context, Structure self, String reason) {
         ResourceLocation key = the_beyond$structureKey(context, self);
         String id = key == null ? "?" : key.toString();
-        if (the_beyond$loggedFallback.add(id + "@" + context.chunkPos().x + "," + context.chunkPos().z)
+        if (Isleweaver.TRACE && the_beyond$loggedFallback.add(id + "@" + context.chunkPos().x + "," + context.chunkPos().z)
                 && the_beyond$loggedFallback.size() <= 40) {
             Isleweaver.LOGGER.debug("[Isleweaver][MES] {} fallback -> topmost ({}) chunk=[{},{}]",
                     id, reason, context.chunkPos().x, context.chunkPos().z);
