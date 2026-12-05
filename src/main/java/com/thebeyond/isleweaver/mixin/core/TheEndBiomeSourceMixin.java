@@ -15,9 +15,26 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// priority 500 lands our injection before Phantasm (900) and UnusualEnd (1000)
+// priority 500 goes before Phantasm (900), UnusualEnd (1000) and WorldWeaver (1000), whose early answer skips our RETURN hook
 @Mixin(value = TheEndBiomeSource.class, priority = 500)
 public class TheEndBiomeSourceMixin {
+
+    @Inject(method = "getNoiseBiome", at = @At("HEAD"), cancellable = true)
+    private void isleweaver$injectAheadOfWover(int x, int y, int z, Climate.Sampler sampler,
+                                               CallbackInfoReturnable<Holder<Biome>> cir) {
+        if (BeyondTerrainState.isActive()) return;
+
+        EndBiomeInjector.VanillaEndHolders holders = EndBiomeInjector.vanillaEndHolders;
+        if (holders == null || !holders.behindWover) return;
+
+        int sectionX = SectionPos.blockToSectionCoord(QuartPos.toBlock(x));
+        int sectionZ = SectionPos.blockToSectionCoord(QuartPos.toBlock(z));
+        if ((long) sectionX * (long) sectionX + (long) sectionZ * (long) sectionZ <= 4096L) return;
+
+        double erosion = sampler.erosion().compute(new DensityFunction.SinglePointContext(
+                (sectionX * 2 + 1) * 8, QuartPos.toBlock(y), (sectionZ * 2 + 1) * 8));
+        isleweaver$replace(holders, x, y, z, sampler, erosion < -0.21875, cir);
+    }
 
     @Inject(method = "getNoiseBiome", at = @At("RETURN"), cancellable = true)
     private void isleweaver$injectBiomes(int x, int y, int z, Climate.Sampler sampler,
@@ -29,18 +46,26 @@ public class TheEndBiomeSourceMixin {
 
         Holder<Biome> original = cir.getReturnValue();
 
-        int blockX = QuartPos.toBlock(x);
-        int blockZ = QuartPos.toBlock(z);
-        int sectionX = SectionPos.blockToSectionCoord(blockX);
-        int sectionZ = SectionPos.blockToSectionCoord(blockZ);
+        int sectionX = SectionPos.blockToSectionCoord(QuartPos.toBlock(x));
+        int sectionZ = SectionPos.blockToSectionCoord(QuartPos.toBlock(z));
         if ((long) sectionX * (long) sectionX + (long) sectionZ * (long) sectionZ <= 4096L) return;
 
         boolean vanillaLand = original.is(Biomes.END_HIGHLANDS) || original.is(Biomes.END_MIDLANDS) || original.is(Biomes.END_BARRENS);
         boolean vanillaIslets = original.is(Biomes.SMALL_END_ISLANDS);
         if (!vanillaLand && !vanillaIslets) return;
 
-        if (QuartPos.toBlock(y) < holders.bottomLayerTop && holders.thePaths != null) {
-            cir.setReturnValue(holders.thePaths);
+        isleweaver$replace(holders, x, y, z, sampler, vanillaIslets, cir);
+    }
+
+    private void isleweaver$replace(EndBiomeInjector.VanillaEndHolders holders, int x, int y, int z, Climate.Sampler sampler,
+                                    boolean vanillaIslets, CallbackInfoReturnable<Holder<Biome>> cir) {
+        int blockX = QuartPos.toBlock(x);
+        int blockZ = QuartPos.toBlock(z);
+        int sectionX = SectionPos.blockToSectionCoord(blockX);
+        int sectionZ = SectionPos.blockToSectionCoord(blockZ);
+
+        if (QuartPos.toBlock(y) < holders.bottomLayerTop) {
+            if (holders.thePaths != null) cir.setReturnValue(holders.thePaths);
             return;
         }
 

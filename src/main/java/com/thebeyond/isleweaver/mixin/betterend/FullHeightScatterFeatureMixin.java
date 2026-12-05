@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Pseudo
-@Mixin(targets = "org.betterx.betterend.world.features.FullHeightScatterFeature", remap = false)
+@Mixin(targets = {"org.betterx.betterend.world.features.FullHeightScatterFeature",
+        "org.betterx.betterend.world.features.InvertedScatterFeature"}, remap = false)
 public abstract class FullHeightScatterFeatureMixin {
     @WrapOperation(
         method = "place",
