@@ -5,6 +5,8 @@ import com.google.common.collect.ImmutableSet;
 import com.mojang.datafixers.util.Either;
 import com.mojang.datafixers.util.Pair;
 import com.thebeyond.isleweaver.Isleweaver;
+import com.thebeyond.isleweaver.IsleweaverConfig;
+import com.thebeyond.isleweaver.compat.wover.WoverFallback;
 import com.thebeyond.util.VoronoiNoise;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
@@ -53,6 +55,8 @@ public final class EndBiomeInjector {
             ResourceLocation.fromNamespaceAndPath(BEYOND_NAMESPACE, "peer_lands"));
     private static final ResourceKey<Biome> THE_PATHS = ResourceKey.create(Registries.BIOME,
             ResourceLocation.fromNamespaceAndPath(BEYOND_NAMESPACE, "the_paths"));
+    private static final TagKey<Biome> BEYOND_DISABLED = TagKey.create(Registries.BIOME,
+            ResourceLocation.fromNamespaceAndPath(BEYOND_NAMESPACE, "disabled_biomes"));
     private static final ResourceKey<Biome> TRUE_VOID = ResourceKey.create(Registries.BIOME,
             ResourceLocation.fromNamespaceAndPath(BEYOND_NAMESPACE, "true_void"));
     private static final ResourceKey<Biome> FUMAROLE_UPLANDS = ResourceKey.create(Registries.BIOME,
@@ -77,6 +81,7 @@ public final class EndBiomeInjector {
         public final Holder<Biome> trueVoid;
         public final Holder<Biome> thePaths;
         public final int bottomLayerTop;
+        public final boolean behindWover;
         private final List<Holder<Biome>> beyondZones;
         private volatile List<Holder<Biome>> zones;
         private volatile boolean observed;
@@ -84,13 +89,16 @@ public final class EndBiomeInjector {
         private final VoronoiNoise zoneNoise;
 
         public VanillaEndHolders(Holder<Biome> trueVoid, Holder<Biome> thePaths, int bottomLayerTop,
-                                  List<Holder<Biome>> beyondZones, int providers, long seed) {
+                                  List<Holder<Biome>> beyondZones, int providers, long seed, boolean behindWover) {
             this.trueVoid = trueVoid;
             this.thePaths = thePaths;
             this.bottomLayerTop = bottomLayerTop;
+            this.behindWover = behindWover;
             this.beyondZones = beyondZones;
             this.zones = shares(beyondZones, providers);
             this.zoneNoise = new VoronoiNoise(seed, (short) 0);
+            // WorldWeaver answers the vanilla source with its own picks, so sampling it would miss its land biomes
+            this.observed = behindWover;
         }
 
         public boolean observing() {
@@ -171,21 +179,45 @@ public final class EndBiomeInjector {
             return;
         }
 
-        BiomeSource biomeSource = endStem.generator().getBiomeSource();
+        BiomeSource outer = endStem.generator().getBiomeSource();
+        BiomeSource biomeSource = WoverFallback.unwrap(outer);
+        Set<ResourceKey<Biome>> off = disabledBeyondBiomes(registryAccess.registryOrThrow(Registries.BIOME));
 
         if (biomeSource instanceof MultiNoiseBiomeSource multiNoise) {
-            injectIntoMultiNoise(multiNoise, registryAccess);
+            injectIntoMultiNoise(multiNoise, registryAccess, off);
         } else if (biomeSource instanceof TheEndBiomeSource) {
             setupVanillaEnd(biomeSource, registryAccess, endStem.type().value().minY() + BOTTOM_LAYER_HEIGHT,
-                    server.getWorldData().worldGenOptions().seed());
+                    server.getWorldData().worldGenOptions().seed(), off, biomeSource != outer);
         } else {
-            Isleweaver.LOGGER.debug("[Isleweaver] End biome source is {} (unhandled type), skipping injection",
-                    biomeSource.getClass().getSimpleName());
+            Isleweaver.LOGGER.warn("[Isleweaver] End biome source is {} (unhandled type), Beyond biomes will not generate in this End",
+                    biomeSource.getClass().getName());
         }
     }
 
+    // Beyond mode drops these in the Beyond source, soup mode drops them here, so turning off The Paths also removes its floor
+    private static Set<ResourceKey<Biome>> disabledBeyondBiomes(Registry<Biome> registry) {
+        List<ResourceKey<Biome>> injected = new ArrayList<>(LAND_ZONES);
+        injected.add(TRUE_VOID);
+        injected.add(THE_PATHS);
+        Set<ResourceKey<Biome>> off = new LinkedHashSet<>();
+        registry.getTag(BEYOND_DISABLED).ifPresent(set -> set.forEach(h -> h.unwrapKey().ifPresent(off::add)));
+        for (String raw : IsleweaverConfig.DISABLED_END_BIOMES.get()) {
+            String entry = raw.trim();
+            ResourceLocation id = ResourceLocation.tryParse(entry);
+            if (entry.equals(BEYOND_NAMESPACE + ":*")) off.addAll(injected);
+            else if (id != null) off.add(ResourceKey.create(Registries.BIOME, id));
+        }
+        off.retainAll(injected);
+        if (!off.isEmpty()) {
+            Isleweaver.LOGGER.warn("[Isleweaver] Soup mode leaves out Beyond biomes turned off by disabledBiomes or {}, progression may break: {}",
+                    BEYOND_DISABLED.location(), off.stream().map(ResourceKey::location).toList());
+        }
+        return off;
+    }
+
     // Slices the existing End biome boxes to seat the Beyond biomes without competing for climate space or risking a tie-break.
-    private static void injectIntoMultiNoise(MultiNoiseBiomeSource multiNoise, RegistryAccess registryAccess) {
+    private static void injectIntoMultiNoise(MultiNoiseBiomeSource multiNoise, RegistryAccess registryAccess,
+                                             Set<ResourceKey<Biome>> off) {
         Registry<Biome> biomeRegistry = registryAccess.registryOrThrow(Registries.BIOME);
 
         Climate.ParameterList<Holder<Biome>> paramList = multiNoise.parameters
@@ -194,10 +226,10 @@ public final class EndBiomeInjector {
         List<Pair<Climate.ParameterPoint, Holder<Biome>>> merged = new ArrayList<>(paramList.values());
 
         int added = 0;
-        added += splitBox(merged, biomeRegistry, Biomes.END_HIGHLANDS, FUMAROLE_UPLANDS, ATTRACTA_EXPANSE, LUSTROUS_ECHOES);
-        added += splitBox(merged, biomeRegistry, Biomes.END_MIDLANDS, PEER_LANDS, CHESTRAL_HOLLOWS);
-        added += splitBox(merged, biomeRegistry, Biomes.SMALL_END_ISLANDS, TRUE_VOID);
-        added += splitBox(merged, biomeRegistry, ENDERSCAPE_VOID_DEPTHS, THE_PATHS);
+        added += splitBox(merged, biomeRegistry, off, Biomes.END_HIGHLANDS, FUMAROLE_UPLANDS, ATTRACTA_EXPANSE, LUSTROUS_ECHOES);
+        added += splitBox(merged, biomeRegistry, off, Biomes.END_MIDLANDS, PEER_LANDS, CHESTRAL_HOLLOWS);
+        added += splitBox(merged, biomeRegistry, off, Biomes.SMALL_END_ISLANDS, TRUE_VOID);
+        added += splitBox(merged, biomeRegistry, off, ENDERSCAPE_VOID_DEPTHS, THE_PATHS);
 
         if (added == 0) return;
 
@@ -214,23 +246,24 @@ public final class EndBiomeInjector {
     }
 
     // stages the holders only, TheEndBiomeSourceMixin does the replacement
-    private static void setupVanillaEnd(BiomeSource biomeSource, RegistryAccess registryAccess, int bottomLayerTop, long seed) {
+    private static void setupVanillaEnd(BiomeSource biomeSource, RegistryAccess registryAccess, int bottomLayerTop, long seed,
+                                        Set<ResourceKey<Biome>> off, boolean behindWover) {
         Registry<Biome> biomeRegistry = registryAccess.registryOrThrow(Registries.BIOME);
 
-        Holder<Biome> trueV = biomeRegistry.getHolder(TRUE_VOID).orElse(null);
-        Holder<Biome> paths = biomeRegistry.getHolder(THE_PATHS).orElse(null);
+        Holder<Biome> trueV = off.contains(TRUE_VOID) ? null : biomeRegistry.getHolder(TRUE_VOID).orElse(null);
+        Holder<Biome> paths = off.contains(THE_PATHS) ? null : biomeRegistry.getHolder(THE_PATHS).orElse(null);
         List<Holder<Biome>> beyondZones = new ArrayList<>();
-        for (ResourceKey<Biome> key : LAND_ZONES) biomeRegistry.getHolder(key).ifPresent(beyondZones::add);
+        for (ResourceKey<Biome> key : LAND_ZONES) if (!off.contains(key)) biomeRegistry.getHolder(key).ifPresent(beyondZones::add);
         Set<String> otherProviders = foreignEndNamespaces(biomeRegistry, biomeSource);
 
         if (beyondZones.isEmpty() && trueV == null && paths == null) {
-            Isleweaver.LOGGER.warn("[Isleweaver] No Beyond biomes found in registry, skipping vanilla End setup");
+            Isleweaver.LOGGER.warn("[Isleweaver] No Beyond biomes left to inject (absent or all turned off), skipping vanilla End setup");
             return;
         }
 
-        vanillaEndHolders = new VanillaEndHolders(trueV, paths, bottomLayerTop, beyondZones, otherProviders.size(), seed);
-        Isleweaver.LOGGER.debug("[Isleweaver] Vanilla End land estimated from tags for {} other biome provider(s) {}, observed at the first land query",
-                otherProviders.size(), otherProviders);
+        vanillaEndHolders = new VanillaEndHolders(trueV, paths, bottomLayerTop, beyondZones, otherProviders.size(), seed, behindWover);
+        Isleweaver.LOGGER.debug("[Isleweaver] Vanilla End land estimated from tags for {} other biome provider(s) {}, {}",
+                otherProviders.size(), otherProviders, behindWover ? "kept behind WorldWeaver" : "observed at the first land query");
 
         // keep the possibleBiomes cache in sync so /locate can find these
         Set<Holder<Biome>> allBiomes = new HashSet<>(biomeSource.possibleBiomes());
@@ -262,7 +295,7 @@ public final class EndBiomeInjector {
     // continentalness bands spread each Beyond biome over separate islands, a depth split would stack them
     @SafeVarargs
     private static int splitBox(List<Pair<Climate.ParameterPoint, Holder<Biome>>> merged,
-                                Registry<Biome> registry, ResourceKey<Biome> existingKey,
+                                Registry<Biome> registry, Set<ResourceKey<Biome>> off, ResourceKey<Biome> existingKey,
                                 ResourceKey<Biome>... beyondKeys) {
         int idx = -1;
         for (int i = 0; i < merged.size(); i++) {
@@ -275,6 +308,7 @@ public final class EndBiomeInjector {
 
         List<Holder<Biome>> beyond = new ArrayList<>();
         for (ResourceKey<Biome> key : beyondKeys) {
+            if (off.contains(key)) continue;
             Optional<Holder.Reference<Biome>> holder = registry.getHolder(key);
             if (holder.isPresent()) beyond.add(holder.get());
             else Isleweaver.LOGGER.warn("[Isleweaver] Biome {} not in registry, skipping split band", key.location());

@@ -1,7 +1,6 @@
 package com.thebeyond.isleweaver.mixin.dimensional_tears;
 
-import com.thebeyond.api.worldgen.BeyondEndBiomeSourceApi;
-import com.thebeyond.api.worldgen.BeyondTerrainState;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -18,7 +17,7 @@ public abstract class DimensionalTearsOceanFeatureMixin {
     private void isleweaver$cancelDTOceanLayer(
             FeaturePlaceContext<?> context,
             CallbackInfoReturnable<Boolean> cir) {
-        if (BeyondTerrainState.isActive() && context.chunkGenerator().getBiomeSource() instanceof BeyondEndBiomeSourceApi) {
+        if (context.level().getLevel().dimension() == Level.END) {
             cir.setReturnValue(false);
         }
     }

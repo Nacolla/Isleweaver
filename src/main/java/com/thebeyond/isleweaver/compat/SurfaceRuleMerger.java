@@ -6,6 +6,7 @@ import com.mojang.serialization.JsonOps;
 import com.thebeyond.api.event.BeyondSurfaceRuleContributionEvent;
 import com.thebeyond.api.registry.BeyondBlockRegistry;
 import com.thebeyond.isleweaver.Isleweaver;
+import com.thebeyond.isleweaver.compat.wover.WoverFallback;
 import com.thebeyond.isleweaver.mixin.core.NoiseGeneratorSettingsAccessor;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -69,7 +70,7 @@ public final class SurfaceRuleMerger {
 
         NoiseGeneratorSettings activeSettings = noiseGen.generatorSettings().value();
         BiomeSource endBiomeSource = endStem.generator().getBiomeSource();
-        boolean externalTerrain = endBiomeSource instanceof MultiNoiseBiomeSource;
+        boolean externalTerrain = WoverFallback.unwrap(endBiomeSource) instanceof MultiNoiseBiomeSource;
 
         SurfaceRules.RuleSource beyondRule;
         if (externalTerrain) {

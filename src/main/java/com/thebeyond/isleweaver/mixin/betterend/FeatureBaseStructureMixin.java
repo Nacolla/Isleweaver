@@ -1,11 +1,16 @@
 package com.thebeyond.isleweaver.mixin.betterend;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.thebeyond.api.worldgen.BeyondEndBiomeSourceApi;
 import com.thebeyond.api.worldgen.BeyondTerrainState;
 import com.thebeyond.api.compat.PancakeScan;
+import com.thebeyond.isleweaver.Isleweaver;
 import com.thebeyond.isleweaver.compat.betterend.BetterEndYGate;
+import com.thebeyond.isleweaver.compat.betterend.LakeLayer;
 import com.thebeyond.isleweaver.compat.betterend.MushroomAnchor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
+import java.util.Set;
 
 // stubs the mountain to zero pieces and prefetches one spot per chunk, so the biome check and placement share a Voronoi cell
 @Pseudo
@@ -35,10 +41,35 @@ public abstract class FeatureBaseStructureMixin {
             ResourceLocation.fromNamespaceAndPath("betterend", "giant_mossy_glowshroom");
     private static final ResourceLocation PAINTED_MOUNTAIN_TYPE_ID =
             ResourceLocation.fromNamespaceAndPath("betterend", "painted_mountain");
+    // starts whose pieces MegaLakeStructureMixin and EndLakeStructureMixin seat on the spot's layer
+    private static final Set<ResourceLocation> SEATED_TYPE_IDS = Set.of(
+            ResourceLocation.fromNamespaceAndPath("betterend", "megalake"),
+            ResourceLocation.fromNamespaceAndPath("betterend", "megalake_small"),
+            ResourceLocation.fromNamespaceAndPath("betterend", "end_lake"),
+            ResourceLocation.fromNamespaceAndPath("betterend", "end_lake_normal"),
+            ResourceLocation.fromNamespaceAndPath("betterend", "end_lake_rare"),
+            ResourceLocation.fromNamespaceAndPath("betterend", "sulphuric_cave"));
+    private static final ThreadLocal<int[]> isleweaver$stubSpot = new ThreadLocal<>();
+
+    private static volatile boolean isleweaver$ceilingLogged;
 
     @ModifyExpressionValue(method = "findGenerationPoint", at = @At(value = "CONSTANT", args = "intValue=10"))
     private int isleweaver$relativizeYFloor(int original) {
         return BetterEndYGate.dimRelative(original);
+    }
+
+    // BetterEnd 21.0.40+ tests the biome at the world ceiling, void on Beyond terrain, vanilla still tests the start's own biome
+    @Inject(method = "mayStartInBiome", at = @At("HEAD"), cancellable = true)
+    private static void isleweaver$skipCeilingBiomeCheck(
+            Structure.GenerationContext context, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (!BeyondTerrainState.isActive()) return;
+        if (!(context.chunkGenerator().getBiomeSource() instanceof BeyondEndBiomeSourceApi)) return;
+        if (!isleweaver$ceilingLogged) {
+            isleweaver$ceilingLogged = true;
+            Isleweaver.LOGGER.info("[Isleweaver] Beyond owns minecraft:the_end, skipping Better End's ceiling biome pre-check "
+                    + "(the structure's own start biome is still checked).");
+        }
+        cir.setReturnValue(true);
     }
 
     @Inject(method = "findGenerationPoint", at = @At("HEAD"), cancellable = true)
@@ -103,5 +134,35 @@ public abstract class FeatureBaseStructureMixin {
             BlockPos.MutableBlockPos self, int x, int y, int z) {
         if (MushroomAnchor.has(x >> 4, z >> 4)) return MushroomAnchor.alignedSet(self, x, y, z);
         return PancakeScan.alignedSet(self, x, y, z);
+    }
+
+    // lakes and the sulphuric cave check their biome on its own layer, and a lake no layer sample finds keeps Better End's stub
+    @WrapMethod(method = "findGenerationPoint")
+    private Optional<Structure.GenerationStub> isleweaver$stubOnBiomeLayer(Structure.GenerationContext context,
+            Operation<Optional<Structure.GenerationStub>> original) {
+        if (!LakeLayer.isBeyond(context.chunkGenerator())) return original.call(context);
+        Structure self = (Structure) (Object) this;
+        ResourceLocation typeId = BuiltInRegistries.STRUCTURE_TYPE.getKey(self.type());
+        if (typeId == null || !SEATED_TYPE_IDS.contains(typeId)) return original.call(context);
+        ChunkPos chunk = context.chunkPos();
+        int[] spot = PancakeScan.pickEndBiomeSpotInChunk(context.chunkGenerator(), chunk.x, chunk.z,
+                context.heightAccessor(), context.randomState(), self.biomes());
+        if (spot == null && typeId.getPath().startsWith("end_lake")) {
+            if (LakeLayer.DEBUG) Isleweaver.LOGGER.info("[Isleweaver][lake] no spot chunk={}", chunk);
+            return original.call(context);
+        }
+        if (spot == null) return Optional.empty();
+        isleweaver$stubSpot.set(spot);
+        try {
+            return original.call(context);
+        } finally {
+            isleweaver$stubSpot.remove();
+        }
+    }
+
+    @ModifyReturnValue(method = "getGenerationHeight", at = @At("RETURN"))
+    private static BlockPos isleweaver$stubAtSpot(BlockPos original) {
+        int[] spot = isleweaver$stubSpot.get();
+        return spot == null ? original : new BlockPos(spot[0], spot[1], spot[2]);
     }
 }

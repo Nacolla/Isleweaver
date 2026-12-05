@@ -1,6 +1,7 @@
 package com.thebeyond.isleweaver.compat;
 
 import com.thebeyond.isleweaver.Isleweaver;
+import com.thebeyond.isleweaver.compat.wover.WoverFallback;
 import com.thebeyond.isleweaver.mixin.core.BiomeGenerationSettingsAccessor;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -33,7 +34,7 @@ public final class EndFeatureOrderNormalizer {
         BiomeSource src = end.generator().getBiomeSource();
 
         // deterministic scan order: by registry key, keyless last
-        List<Holder<Biome>> biomes = new ArrayList<>(src.possibleBiomes());
+        List<Holder<Biome>> biomes = new ArrayList<>(WoverFallback.possibleBiomes(src));
         biomes.sort(Comparator.comparing(h -> h.unwrapKey()
                 .map(k -> k.location().toString()).orElse("~" )));
 
