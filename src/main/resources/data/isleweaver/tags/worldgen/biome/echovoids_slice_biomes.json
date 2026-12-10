@@ -1,0 +1,8 @@
+{
+  "values": [
+    { "id": "echovoids:altered", "required": false },
+    { "id": "echovoids:corruption", "required": false },
+    { "id": "echovoids:gray", "required": false },
+    { "id": "echovoids:warp", "required": false }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "package": "com.thebeyond.isleweaver.mixin.formations",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "isleweaver.refmap.json",
+  "mixins": [
+    "PiecedStructureCeilingMixin",
+    "StructurePlacementCeilingMixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

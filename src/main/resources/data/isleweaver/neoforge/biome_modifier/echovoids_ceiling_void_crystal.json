@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#isleweaver:echovoids_slice_biomes",
+  "features": "the_beyond:ceiling_void_crystal",
+  "step": "top_layer_modification"
+}

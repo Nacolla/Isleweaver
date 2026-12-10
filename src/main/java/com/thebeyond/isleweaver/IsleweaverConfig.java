@@ -9,6 +9,7 @@ public final class IsleweaverConfig {
 
     public static final ModConfigSpec.IntValue MEGASHIP_MIN_ISLAND_SUPPORT;
     public static final ModConfigSpec.IntValue MEGASHIP_SINK_DEPTH;
+    public static final ModConfigSpec.IntValue CEILING_MIN_ISLAND_COVER;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DISABLED_END_BIOMES;
 
     static {
@@ -21,6 +22,13 @@ public final class IsleweaverConfig {
         MEGASHIP_SINK_DEPTH = b
                 .comment("Blocks the megaship's hull sinks into the island below it")
                 .defineInRange("sinkDepth", 8, 0, 64);
+        b.pop();
+        b.comment("Structures hanging under islands (Formations ceiling placement, like Echovoids' mythril towers)")
+                .push("ceiling_structures");
+        CEILING_MIN_ISLAND_COVER = b
+                .comment("Min % of a hanging structure's footprint that its anchor island must cover from above,"
+                        + " below it the next island layer is tried, then the chunk is skipped. 0 = no cover check")
+                .defineInRange("minIslandCoverPercent", 50, 0, 100);
         b.pop();
         b.comment("End biomes in the Beyond's biome pool").push("end_biomes");
         DISABLED_END_BIOMES = b

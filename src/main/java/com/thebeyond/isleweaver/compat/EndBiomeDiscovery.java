@@ -65,6 +65,7 @@ public final class EndBiomeDiscovery {
         collectFromVanillaEndBiomeSource(registryAccess, biomeRegistry, candidates);
         int fromTerraBlender = collectFromTerraBlender(biomeRegistry, candidates);
         int fromLithostitched = collectFromLithostitched(registryAccess, candidates);
+        int fromBlueprint = collectFromBlueprintSlices(registryAccess, biomeRegistry, candidates);
 
         NeoForge.EVENT_BUS.post(new BeyondBiomeDiscoveryEvent(server, biomeRegistry, candidates));
 
@@ -81,8 +82,8 @@ public final class EndBiomeDiscovery {
         int injected = beyondSource.injectBiomesIntoTaintedPool(candidates.values());
         int off = toggled.disable(beyondSource);
         Isleweaver.LOGGER.info("[Isleweaver] End biomes for the Beyond pool: {} new of {} found"
-                        + " (TerraBlender {}, Lithostitched {}), {} toggled off{}, order {}", injected, candidates.size(),
-                fromTerraBlender, fromLithostitched, off, toggled.summary(), order);
+                        + " (TerraBlender {}, Lithostitched {}, Blueprint {}), {} toggled off{}, order {}", injected,
+                candidates.size(), fromTerraBlender, fromLithostitched, fromBlueprint, off, toggled.summary(), order);
 
         Set<String> namespaces = foreignNamespaces(candidates.values());
         if (injected > 0) {
@@ -175,6 +176,44 @@ public final class EndBiomeDiscovery {
                         injector.getClass().getName(), t);
             }
         }
+        return out.size() - before;
+    }
+
+    private static final ResourceKey<Registry<Object>> BLUEPRINT_SLICES =
+            ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("blueprint", "modded_biome_slices"));
+    private static final ResourceLocation BLUEPRINT_MARKER =
+            ResourceLocation.fromNamespaceAndPath("blueprint", "original_source_marker");
+
+    // Blueprint's End slices stay out of the Beyond source, so their biomes join the pool here (weight 0 is off in Blueprint too)
+    private static int collectFromBlueprintSlices(RegistryAccess access, Registry<Biome> biomes,
+                                                  Map<ResourceKey<Biome>, Holder<Biome>> out) {
+        Optional<Registry<Object>> slices = access.registry(BLUEPRINT_SLICES);
+        if (slices.isEmpty()) return 0;
+        int before = out.size();
+        List<Holder<?>> found = new ArrayList<>();
+        for (Object slice : slices.get()) {
+            try {
+                if (!(slice instanceof Record record)) continue;
+                Class<?> type = record.getClass();
+                if (!(type.getMethod("levels").invoke(record) instanceof Collection<?> levels) || !levels.contains(LevelStem.END)
+                        || ((Number) type.getMethod("weight").invoke(record)).intValue() <= 0) continue;
+                // the provider's own class may not be public, its interface is
+                Class<?> api = Class.forName("com.teamabnormals.blueprint.core.util.BiomeUtil$ModdedBiomeProvider",
+                        false, type.getClassLoader());
+                Object extra = api.getMethod("getAdditionalPossibleBiomes", Registry.class)
+                        .invoke(type.getMethod("provider").invoke(record), biomes);
+                if (extra instanceof Collection<?> holders) {
+                    for (Object h : holders) {
+                        if (h instanceof Holder<?> holder && !holder.is(BLUEPRINT_MARKER)) found.add(holder);
+                    }
+                }
+            } catch (Throwable t) {
+                Isleweaver.LOGGER.warn("[Isleweaver] Blueprint biome slice read failed for {}", slice.getClass().getName(), t);
+            }
+        }
+        // providers hand these over in hash order, which changes between runs
+        found.sort(Comparator.comparing(h -> h.unwrapKey().map(k -> k.location().toString()).orElse("")));
+        found.forEach(h -> addBiome(h, out));
         return out.size() - before;
     }
 

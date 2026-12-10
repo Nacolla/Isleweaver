@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "package": "com.thebeyond.isleweaver.mixin.echovoids",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "isleweaver.refmap.json",
+  "mixins": [
+    "HeightRangePlacementColumnMixin",
+    "RepeatingPlacementScaleMixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
