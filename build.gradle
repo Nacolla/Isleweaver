@@ -61,7 +61,7 @@ neoForge {
 }
 
 dependencies {
-    implementation "curse.maven:the-beyond-658435:9149417"
+    implementation "curse.maven:the-beyond-658435:10096320"
 }
 
 tasks.withType(ProcessResources).configureEach {
