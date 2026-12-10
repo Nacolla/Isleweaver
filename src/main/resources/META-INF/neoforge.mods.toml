@@ -30,6 +30,10 @@ config = "isleweaver_wover.mixins.json"
 config = "isleweaver_bclib.mixins.json"
 [[mixins]]
 config = "isleweaver_executiveorders.mixins.json"
+[[mixins]]
+config = "isleweaver_echovoids.mixins.json"
+[[mixins]]
+config = "isleweaver_formations.mixins.json"
 
 [[mods]]
 modId="${mod_id}"

@@ -6,6 +6,7 @@ import com.thebeyond.isleweaver.mixin.enderscape.PlacedFeatureAccessor;
 import com.thebeyond.isleweaver.mixin.enderscape.UniformHeightAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -29,6 +30,8 @@ import java.util.stream.Stream;
 // Enderscape's features start at Y 0 or above, so their floor moves to the bottom of the world to cover the islands below 0
 public final class PlacedFeatureRewriter {
     private static final Set<String> WIDE_CAPS = Set.of("large_celestial_chanterelles");
+    private static final ResourceLocation KEEPS_AUTHORED_BAND =
+            ResourceLocation.fromNamespaceAndPath("enderscape", "enderscape_island");
 
     private PlacedFeatureRewriter() {}
 
@@ -38,6 +41,7 @@ public final class PlacedFeatureRewriter {
         for (PlacedFeature pf : registry) {
             ResourceLocation id = registry.getKey(pf);
             if (id == null || !"enderscape".equals(id.getNamespace())) continue;
+            if (KEEPS_AUTHORED_BAND.equals(BuiltInRegistries.FEATURE.getKey(pf.feature().value().feature()))) continue;
             if (rewritePlacedFeature(pf)) total++;
             if (WIDE_CAPS.contains(id.getPath()) && boundSecondSpread(pf)) {
                 Isleweaver.LOGGER.debug("[Isleweaver] {} keeps in_square but holds its cap within the neighbour chunks", id);

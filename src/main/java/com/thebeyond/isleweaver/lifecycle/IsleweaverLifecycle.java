@@ -58,6 +58,7 @@ public final class IsleweaverLifecycle {
 
     @SubscribeEvent
     public static void onBeyondAboutToStart(BeyondServerLifecycleEvent.AboutToStart event) {
+        com.thebeyond.isleweaver.compat.echovoids.HeightRangeColumn.clear();
         if (!event.isBeyondTerrainActive()) return;
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.warmUp(event.getServer());
         if (ModList.get().isLoaded("enderscape")) {
@@ -71,5 +72,8 @@ public final class IsleweaverLifecycle {
         }
         EndFeatureHeightmapFix.apply(event.getServer());
         EndFeatureOrderNormalizer.apply(event.getServer());
+        if (ModList.get().isLoaded("echovoids") || ModList.get().isLoaded("enderscape")) {
+            com.thebeyond.isleweaver.compat.echovoids.HeightRangeColumn.apply(event.getServer());
+        }
     }
 }
