@@ -1,6 +1,8 @@
 package com.thebeyond.isleweaver.compat;
 
 import com.thebeyond.isleweaver.Isleweaver;
+import com.thebeyond.isleweaver.compat.betterend.TunnelPlacement;
+import com.thebeyond.isleweaver.compat.betterend.TunnelPlan;
 import com.thebeyond.isleweaver.mixin.enderscape.PlacedFeatureAccessor;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -100,8 +102,13 @@ public final class EndFeatureHeightmapFix {
         }
         List<PlacementModifier> updated = new ArrayList<>(mods.size() + 1);
         updated.addAll(mods);
-        int insertAt = biomeFilterIdx >= 0 ? biomeFilterIdx : updated.size();
-        updated.add(insertAt, HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING));
+        if (TunnelPlan.TUNNEL.equals(id)) {
+            updated.removeIf(BiomeFilter.class::isInstance);
+            updated.add(TunnelPlacement.INSTANCE);
+        } else {
+            int insertAt = biomeFilterIdx >= 0 ? biomeFilterIdx : updated.size();
+            updated.add(insertAt, HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING));
+        }
         ((PlacedFeatureAccessor) (Object) pf).isleweaver$setPlacement(List.copyOf(updated));
         return true;
     }

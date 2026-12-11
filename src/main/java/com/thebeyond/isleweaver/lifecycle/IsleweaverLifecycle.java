@@ -59,6 +59,7 @@ public final class IsleweaverLifecycle {
     @SubscribeEvent
     public static void onBeyondAboutToStart(BeyondServerLifecycleEvent.AboutToStart event) {
         com.thebeyond.isleweaver.compat.echovoids.HeightRangeColumn.clear();
+        com.thebeyond.isleweaver.compat.betterend.MushroomAnchor.clear();
         if (!event.isBeyondTerrainActive()) return;
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.warmUp(event.getServer());
         if (ModList.get().isLoaded("enderscape")) {

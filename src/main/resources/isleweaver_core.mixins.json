@@ -10,7 +10,8 @@
     "EndSurfaceRuleReassertMixin",
     "NoiseGeneratorSettingsAccessor",
     "TheEndBiomeSourceMixin",
-    "MultiPackResourceManagerMixin"
+    "MultiPackResourceManagerMixin",
+    "JigsawStructureLiftMixin"
   ],
   "server": [],
   "injectors": {

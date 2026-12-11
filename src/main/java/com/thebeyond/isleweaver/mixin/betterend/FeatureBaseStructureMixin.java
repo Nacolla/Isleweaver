@@ -49,6 +49,7 @@ public abstract class FeatureBaseStructureMixin {
             ResourceLocation.fromNamespaceAndPath("betterend", "end_lake_rare"),
             ResourceLocation.fromNamespaceAndPath("betterend", "sulphuric_cave"));
     private static final ThreadLocal<int[]> isleweaver$stubSpot = new ThreadLocal<>();
+    private static final ThreadLocal<int[]> isleweaver$ownSpot = new ThreadLocal<>();
 
     private static volatile boolean isleweaver$ceilingLogged;
 
@@ -75,7 +76,7 @@ public abstract class FeatureBaseStructureMixin {
     private void isleweaver$prefetchSpotAndRedirectMountain(
             Structure.GenerationContext context,
             CallbackInfoReturnable<Optional<Structure.GenerationStub>> cir) {
-        if (!BeyondTerrainState.isActive() || cir.isCancelled()) return;
+        if (!LakeLayer.isBeyond(context.chunkGenerator()) || cir.isCancelled()) return;
 
         Structure self = (Structure) (Object) this;
         ResourceLocation typeId = BuiltInRegistries.STRUCTURE_TYPE.getKey(self.type());
@@ -96,6 +97,7 @@ public abstract class FeatureBaseStructureMixin {
             if (mush == null) {
                 cir.setReturnValue(Optional.empty());
             }
+            isleweaver$ownSpot.set(mush);
             return;
         }
 
@@ -110,7 +112,15 @@ public abstract class FeatureBaseStructureMixin {
                 BlockPos pos = new BlockPos(spot[0], spot[1], spot[2]);
                 cir.setReturnValue(Optional.of(new Structure.GenerationStub(pos, builder -> {})));
             }
+            return;
         }
+        isleweaver$ownSpot.set(spot);
+    }
+
+    @Inject(method = "findGenerationPoint", at = @At("RETURN"))
+    private void isleweaver$forgetOwnSpot(
+            Structure.GenerationContext context, CallbackInfoReturnable<Optional<Structure.GenerationStub>> cir) {
+        isleweaver$ownSpot.remove();
     }
 
     @WrapOperation(
@@ -120,9 +130,8 @@ public abstract class FeatureBaseStructureMixin {
     private static int isleweaver$readSpotYForSpawnCheck(
             ChunkGenerator gen, int x, int z, Heightmap.Types type,
             LevelHeightAccessor level, RandomState random, Operation<Integer> op) {
-        int original = op.call(gen, x, z, type, level, random);
-        if (MushroomAnchor.has(x >> 4, z >> 4)) return MushroomAnchor.alignedY(x, z, original);
-        return PancakeScan.alignedY(x, z, original);
+        int[] spot = isleweaver$ownSpot.get();
+        return spot != null ? spot[1] : op.call(gen, x, z, type, level, random);
     }
 
     @Redirect(
@@ -131,8 +140,8 @@ public abstract class FeatureBaseStructureMixin {
     )
     private static BlockPos.MutableBlockPos isleweaver$pinResultToSpot(
             BlockPos.MutableBlockPos self, int x, int y, int z) {
-        if (MushroomAnchor.has(x >> 4, z >> 4)) return MushroomAnchor.alignedSet(self, x, y, z);
-        return PancakeScan.alignedSet(self, x, y, z);
+        int[] spot = isleweaver$ownSpot.get();
+        return spot != null ? self.set(spot[0], y, spot[2]) : self.set(x, y, z);
     }
 
     // lakes and the cave check the biome on the layer they sit on, and an end_lake without one stays where Better End put it
