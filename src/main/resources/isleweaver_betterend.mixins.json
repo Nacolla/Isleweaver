@@ -38,6 +38,9 @@
     "BasePieceMixin",
     "LayerAnchoredFeatureMixin",
     "CaveFloorMixin",
+    "TunelCaveFeatureMixin",
+    "CarverStageMixin",
+    "CarvingMaskAccessor",
     "SurfaceVentFeatureMixin",
     "DefaultFeatureSurfaceMixin",
     "SilkMothNestFeatureMixin"

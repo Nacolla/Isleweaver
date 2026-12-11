@@ -1,6 +1,8 @@
 package com.thebeyond.isleweaver.compat;
 
 import com.thebeyond.isleweaver.Isleweaver;
+import com.thebeyond.isleweaver.compat.betterend.TunnelPlacement;
+import com.thebeyond.isleweaver.compat.betterend.TunnelPlan;
 import com.thebeyond.isleweaver.mixin.enderscape.PlacedFeatureAccessor;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -92,19 +94,23 @@ public final class EndFeatureHeightmapFix {
                 if (biomeFilterIdx < 0) biomeFilterIdx = i;
             }
         }
-        // self-placing scatter (fallen_star) would stack one copy per layer with a heightmap
+        // a heightmap would stack fallen_star once per layer, but crystal_spike needs one or its biome filter runs at the floor Y
         if (hasRarity && !hasCount && !hasBiomeFilter) {
             Isleweaver.LOGGER.debug("[Isleweaver][EndHeightmapFix] feature={} action=SKIP_SELF_SCATTER", id);
             return false;
         }
-        // crystal_spike's biome filter runs at the floor Y, the heightmap lets it reach place()
         if (hasRarity && !hasCount) {
             Isleweaver.LOGGER.debug("[Isleweaver][EndHeightmapFix] feature={} action=ANCHOR_BIOME_GATED_SCATTER", id);
         }
         List<PlacementModifier> updated = new ArrayList<>(mods.size() + 1);
         updated.addAll(mods);
-        int insertAt = biomeFilterIdx >= 0 ? biomeFilterIdx : updated.size();
-        updated.add(insertAt, HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING));
+        if (TunnelPlan.TUNNEL.equals(id)) {
+            updated.removeIf(BiomeFilter.class::isInstance);
+            updated.add(TunnelPlacement.INSTANCE);
+        } else {
+            int insertAt = biomeFilterIdx >= 0 ? biomeFilterIdx : updated.size();
+            updated.add(insertAt, HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING));
+        }
         ((PlacedFeatureAccessor) (Object) pf).isleweaver$setPlacement(List.copyOf(updated));
         return true;
     }

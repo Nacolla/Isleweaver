@@ -10,6 +10,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.progress.ChunkProgressListener;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -61,7 +62,8 @@ public abstract class EndSurfaceRuleReassertMixin {
         if (corruptFill != null) fills.add(corruptFill);
         try {
             fills.addAll(NativeBodySampler.fills(registryAccess(), pool,
-                    SurfaceRules.sequence(rules.toArray(new SurfaceRules.RuleSource[0])), seed));
+                    SurfaceRules.sequence(rules.toArray(new SurfaceRules.RuleSource[0])), seed,
+                    ((MinecraftServer) (Object) this).getLevel(Level.END)));
         } catch (Throwable t) {
             Isleweaver.LOGGER.warn("[Isleweaver] Native body sampling failed, no sampled fills: {}", t.toString());
         }

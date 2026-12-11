@@ -1,7 +1,6 @@
 package com.thebeyond.isleweaver.compat.betterend;
 
 import com.thebeyond.common.worldgen.BeyondEndChunkGenerator;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -44,7 +43,8 @@ public final class MushroomAnchor {
         } catch (Throwable t) {
             result = null;
         }
-        if (CACHE.size() < CACHE_LIMIT) CACHE.put(k, result != null ? result : NO_SPOT);
+        if (CACHE.size() >= CACHE_LIMIT) CACHE.clear();
+        CACHE.put(k, result != null ? result : NO_SPOT);
         return result;
     }
 
@@ -90,29 +90,7 @@ public final class MushroomAnchor {
         return bestFoggy;
     }
 
-    public static int[] cached(int cx, int cz) {
-        int[] c = CACHE.get(key(cx, cz));
-        return (c != null && c.length == 3) ? c : null;
-    }
-
-    // tells the glowshroom path apart from painted_mountain inside the shared FeatureBaseStructure wraps
-    public static boolean has(int cx, int cz) {
-        return cached(cx, cz) != null;
-    }
-
-    public static int alignedY(int worldX, int worldZ, int fallback) {
-        int[] s = cached(worldX >> 4, worldZ >> 4);
-        return s != null ? s[1] : fallback;
-    }
-
-    public static BlockPos alignedBlockPos(int x, int y, int z) {
-        int[] s = cached(x >> 4, z >> 4);
-        return s != null ? new BlockPos(s[0], s[1], s[2]) : new BlockPos(x, y, z);
-    }
-
-    public static BlockPos.MutableBlockPos alignedSet(BlockPos.MutableBlockPos pos,
-                                                      int x, int y, int z) {
-        int[] s = cached(x >> 4, z >> 4);
-        return s != null ? pos.set(s[0], s[1], s[2]) : pos.set(x, y, z);
+    public static void clear() {
+        CACHE.clear();
     }
 }

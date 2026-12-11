@@ -17,7 +17,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 
-// routes Beyond's API events to the per-compat handlers, which self-gate on ModList.isLoaded or key by structure id
 @EventBusSubscriber(modid = Isleweaver.MODID)
 public final class IsleweaverLifecycle {
     private IsleweaverLifecycle() {}
@@ -60,6 +59,7 @@ public final class IsleweaverLifecycle {
     @SubscribeEvent
     public static void onBeyondAboutToStart(BeyondServerLifecycleEvent.AboutToStart event) {
         com.thebeyond.isleweaver.compat.echovoids.HeightRangeColumn.clear();
+        com.thebeyond.isleweaver.compat.betterend.MushroomAnchor.clear();
         if (!event.isBeyondTerrainActive()) return;
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.warmUp(event.getServer());
         if (ModList.get().isLoaded("enderscape")) {

@@ -24,6 +24,7 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 // Formations would hang a network across several of the Beyond's island layers, so each layer is tried in turn, bottom up
@@ -32,14 +33,21 @@ public final class CeilingAnchorGate {
     private static final int COVER_DOWN = 8;
     private static final int COVER_UP = 32;
     private static final double MAX_MEAN_DEVIATION = 4.0;
+    // the ceiling is only roughly flat, so the rows just under it may graze rock, and Echovoids mounds below grow up to 10 blocks
+    private static final int CEILING_CONTACT = 3;
+    private static final int CLEARANCE = 11;
+    private static final int INTRUSION_STRIDE = 2;
+    private static final int MAX_INTRUSION_PERCENT = 5;
 
     private static final boolean TRACE = Boolean.getBoolean("isleweaver.traceCeiling");
 
     private static final ThreadLocal<Attempt> ATTEMPT = ThreadLocal.withInitial(Attempt::new);
     private static final AtomicInteger APPROVED = new AtomicInteger();
     private static final AtomicInteger UNCOVERED = new AtomicInteger();
+    private static final AtomicInteger BURIED = new AtomicInteger();
     private static final AtomicInteger NO_BIOME = new AtomicInteger();
     private static final AtomicInteger NO_LAYER = new AtomicInteger();
+    private static final AtomicBoolean WARNED = new AtomicBoolean();
 
     private static final class Attempt {
         Structure.GenerationContext context;
@@ -83,12 +91,15 @@ public final class CeilingAnchorGate {
 
         Structure.GenerationStub stub = found.get();
         int need = IsleweaverConfig.CEILING_MIN_ISLAND_COVER.get();
+        LevelHeightAccessor level = context.heightAccessor();
         StructurePiecesBuilder builder = null;
         List<StructurePiece> pieces = null;
         long[] cells = null;
         boolean rigid = true;
         int chosen = -1;
+        int oldRule = -1;
         int bestCover = -1;
+        boolean buried = false;
         StringBuilder layers = TRACE ? new StringBuilder() : null;
         for (int i = 0; i < heights.length; i++) {
             int dy = heights[i] - heights[0];
@@ -108,31 +119,53 @@ public final class CeilingAnchorGate {
                 if (layers != null) layers.append("matched");
                 continue;
             }
-            int cover = coverPercent(cells, heights[i], context.heightAccessor());
-            if (layers != null) layers.append(cover).append('%');
+            int cover = coverPercent(cells, heights[i] - CEILING_CONTACT, heights[i] + COVER_UP, level);
             bestCover = Math.max(bestCover, cover);
-            if (chosen < 0 && cover >= need) {
-                chosen = i;
-                if (layers == null) break;
+            int[] rock = layers != null || cover >= need ? intrusion(pieces, heights[0], dy, layers == null) : null;
+            if (layers != null) {
+                int old = coverPercent(cells, heights[i] - COVER_DOWN, heights[i] + COVER_UP, level);
+                if (oldRule < 0 && old >= need) oldRule = i;
+                layers.append(cover).append("% old ").append(old).append("% rock ").append(rock[0]).append('/')
+                        .append(rock[1]).append("% over ").append(rock[2]).append(' ').append(rock[5]).append("us clear ")
+                        .append(rock[3]).append("% over ").append(rock[4]).append(' ').append(rock[6]).append("us");
             }
+            if (chosen >= 0 || cover < need) continue;
+            if (rock[2] > 0 || rock[4] > 0) {
+                buried = true;
+                continue;
+            }
+            chosen = i;
+            if (layers == null) break;
         }
         if (chosen >= 0) {
             int dy = heights[chosen] - heights[0];
             if (dy != 0) builder.offsetPiecesVertically(dy);
-            if (TRACE) report(structure, context, APPROVED, "approved layer " + (chosen + 1) + " own=" + own + " ["
-                    + layers + "] cells=" + cells.length + " pieces=" + pieces.size());
+            if (TRACE) report(structure, context, APPROVED, "approved layer " + (chosen + 1) + " old rule " + (oldRule + 1)
+                    + " own=" + own + " [" + layers + "] cells=" + cells.length + " pieces=" + pieces.size()
+                    + " boxes " + boxes(pieces));
             return Optional.of(new Structure.GenerationStub(stub.position().above(dy), Either.right(builder)));
         }
-        if (TRACE) report(structure, context, bestCover < 0 ? NO_BIOME : UNCOVERED, "refused, best cover " + bestCover
-                + "% needs " + need + "% own=" + own + " [" + layers + "]");
+        if (TRACE) report(structure, context, buried ? BURIED : bestCover < 0 ? NO_BIOME : UNCOVERED, "refused, best cover "
+                + bestCover + "% needs " + need + "% old rule " + (oldRule + 1) + " own=" + own + " [" + layers + "]");
         return Optional.empty();
     }
 
     private static void report(Structure structure, Structure.GenerationContext context, AtomicInteger counter, String outcome) {
         if (counter != null) counter.incrementAndGet();
-        Isleweaver.LOGGER.info("[Isleweaver][Ceiling] {} chunk=[{},{}] {} (approved {}, uncovered {}, no biome {}, no layer {})",
+        Isleweaver.LOGGER.info("[Isleweaver][Ceiling] {} chunk=[{},{}] {} (approved {}, uncovered {}, buried {}, no biome {}, "
+                + "no layer {})",
                 context.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(structure), context.chunkPos().x,
-                context.chunkPos().z, outcome, APPROVED.get(), UNCOVERED.get(), NO_BIOME.get(), NO_LAYER.get());
+                context.chunkPos().z, outcome, APPROVED.get(), UNCOVERED.get(), BURIED.get(), NO_BIOME.get(), NO_LAYER.get());
+    }
+
+    private static String boxes(List<StructurePiece> pieces) {
+        StringBuilder out = new StringBuilder();
+        for (StructurePiece piece : pieces) {
+            BoundingBox b = piece.getBoundingBox();
+            out.append(out.isEmpty() ? "" : ";").append(b.minX()).append(',').append(b.minY()).append(',').append(b.minZ())
+                    .append(',').append(b.maxX()).append(',').append(b.maxY()).append(',').append(b.maxZ());
+        }
+        return out.toString();
     }
 
     // Formations' own pick first (lowest block of every column), then each layer above the center column, bottom up
@@ -220,14 +253,75 @@ public final class CeilingAnchorGate {
         return cells.values().toLongArray();
     }
 
-    private static int coverPercent(long[] cells, int underside, LevelHeightAccessor level) {
+    private static int coverPercent(long[] cells, int from, int to, LevelHeightAccessor level) {
         if (cells.length == 0) return 0;
-        int lo = Math.max(level.getMinBuildHeight(), underside - COVER_DOWN);
-        int hi = Math.min(level.getMaxBuildHeight() - 1, underside + COVER_UP);
+        int lo = Math.max(level.getMinBuildHeight(), from);
+        int hi = Math.min(level.getMaxBuildHeight() - 1, to);
         int covered = 0;
         for (long cell : cells) {
             if (BeyondTerrain.findSurfaceTop(ChunkPos.getX(cell), ChunkPos.getZ(cell), lo, hi) != Integer.MIN_VALUE) covered++;
         }
         return covered * 100 / cells.length;
+    }
+
+    private static int[] intrusion(List<StructurePiece> pieces, int ceiling, int dy, boolean stopAtFirst) {
+        int worst = 0;
+        int rock = 0;
+        int samples = 0;
+        int over = 0;
+        int clearWorst = 0;
+        int crowded = 0;
+        long pieceNanos = 0;
+        long clearNanos = 0;
+        try {
+            BeyondEndChunkGenerator.ColumnScratch scratch = BeyondEndChunkGenerator.getColumnScratch();
+            for (StructurePiece piece : pieces) {
+                BoundingBox b = piece.getBoundingBox();
+                int top = Math.min(b.maxY(), ceiling - CEILING_CONTACT - 1);
+                if (top < b.minY()) continue;
+                int columns = ((b.maxX() - b.minX()) / INTRUSION_STRIDE + 1) * ((b.maxZ() - b.minZ()) / INTRUSION_STRIDE + 1);
+                long t0 = System.nanoTime();
+                int pieceRock = solidCells(b, b.minY(), top, dy, scratch);
+                pieceNanos += System.nanoTime() - t0;
+                int pieceSamples = columns * (top - b.minY() + 1);
+                rock += pieceRock;
+                samples += pieceSamples;
+                worst = Math.max(worst, pieceRock * 100 / pieceSamples);
+                if (pieceRock * 100 > MAX_INTRUSION_PERCENT * pieceSamples) {
+                    over++;
+                    if (stopAtFirst) break;
+                    continue;
+                }
+                t0 = System.nanoTime();
+                int clearRock = solidCells(b, b.minY() - CLEARANCE, b.minY() - 1, dy, scratch);
+                clearNanos += System.nanoTime() - t0;
+                clearWorst = Math.max(clearWorst, clearRock * 100 / (columns * CLEARANCE));
+                if (clearRock * 100 > MAX_INTRUSION_PERCENT * columns * CLEARANCE) {
+                    crowded++;
+                    if (stopAtFirst) break;
+                }
+            }
+        } catch (Throwable t) {
+            if (WARNED.compareAndSet(false, true)) {
+                Isleweaver.LOGGER.warn("[Isleweaver] The Beyond's terrain could not be read under a ceiling structure, "
+                        + "it is skipped: {}", t.toString());
+            }
+            return new int[] {100, 100, 1, 100, 1, 0, 0};
+        }
+        return new int[] {worst, samples == 0 ? 0 : rock * 100 / samples, over, clearWorst, crowded,
+                (int) (pieceNanos / 1000), (int) (clearNanos / 1000)};
+    }
+
+    private static int solidCells(BoundingBox b, int fromY, int toY, int dy, BeyondEndChunkGenerator.ColumnScratch scratch) {
+        int solid = 0;
+        for (int x = b.minX(); x <= b.maxX(); x += INTRUSION_STRIDE) {
+            for (int z = b.minZ(); z <= b.maxZ(); z += INTRUSION_STRIDE) {
+                BeyondEndChunkGenerator.initColumnScratch(x, z, (float) Math.sqrt((double) x * x + (double) z * z), scratch);
+                for (int y = fromY; y <= toY; y++) {
+                    if (BeyondEndChunkGenerator.isSolidTerrainScratch(y + dy, scratch)) solid++;
+                }
+            }
+        }
+        return solid;
     }
 }

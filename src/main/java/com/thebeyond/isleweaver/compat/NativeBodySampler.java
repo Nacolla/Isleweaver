@@ -8,6 +8,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
@@ -61,7 +62,8 @@ public final class NativeBodySampler {
     }
 
     public static List<SurfaceRules.RuleSource> fills(RegistryAccess access, Iterable<Holder<Biome>> pool,
-                                                      SurfaceRules.RuleSource surfaceRule, long seed) {
+                                                      SurfaceRules.RuleSource surfaceRule, long seed,
+                                                      @Nullable LevelAccessor level) {
         List<SurfaceRules.RuleSource> out = new ArrayList<>();
         List<Holder<Biome>> foreign = new ArrayList<>();
         for (Holder<Biome> biome : pool) {
@@ -84,6 +86,7 @@ public final class NativeBodySampler {
                 nativeEnd.disableMobGeneration(), nativeEnd.aquifersEnabled(), nativeEnd.oreVeinsEnabled(),
                 nativeEnd.useLegacyRandomSource());
         Registry<Biome> biomes = access.registryOrThrow(Registries.BIOME);
+        StructureManager structures = noStructures(level);
         long start = System.nanoTime();
         ExecutorService worker = newWorker();
         try {
@@ -91,7 +94,7 @@ public final class NativeBodySampler {
             NoiseBasedChunkGenerator probe = new NoiseBasedChunkGenerator(new FixedBiomeSource(foreign.get(0)), Holder.direct(settings));
             Map<ChunkPos, Integer> searched;
             try {
-                searched = worker.submit(() -> findIslands(probe, terrain[0], settings, random, biomes, seed)).get(BIOME_TIMEOUT_MS * 2, TimeUnit.MILLISECONDS);
+                searched = worker.submit(() -> findIslands(probe, terrain[0], settings, random, biomes, seed, structures)).get(BIOME_TIMEOUT_MS * 2, TimeUnit.MILLISECONDS);
             } catch (Throwable t) {
                 Isleweaver.LOGGER.warn("[Isleweaver] Native End terrain could not be searched, no body fills: {}", t.toString());
                 worker.shutdownNow();
@@ -109,7 +112,7 @@ public final class NativeBodySampler {
                     Isleweaver.LOGGER.warn("[Isleweaver] Native body sampling ran out of time before {}, the rest are left as is", key.location());
                     break;
                 }
-                Future<Map<BlockState, Integer>> job = worker.submit(() -> sample(biome, terrain[0], settings, random, biomes, seed, islands));
+                Future<Map<BlockState, Integer>> job = worker.submit(() -> sample(biome, terrain[0], settings, random, biomes, seed, islands, structures));
                 Map<BlockState, Integer> counts;
                 try {
                     counts = job.get(BIOME_TIMEOUT_MS, TimeUnit.MILLISECONDS);
@@ -175,7 +178,7 @@ public final class NativeBodySampler {
 
     private static Map<ChunkPos, Integer> findIslands(NoiseBasedChunkGenerator generator, @Nullable ChunkGenerator terrain,
                                                       NoiseGeneratorSettings settings, RandomState random, Registry<Biome> biomes,
-                                                      long seed) {
+                                                      long seed, StructureManager structures) {
         Map<ChunkPos, Integer> found = new HashMap<>();
         if (terrain != null) {
             // a foreign generator exposes no density, so its chunks are generated along the same rings
@@ -186,7 +189,7 @@ public final class NativeBodySampler {
                 if (nearFound(found, pos.getMiddleBlockX(), pos.getMiddleBlockZ())) {
                     continue;
                 }
-                int solid = count(generate(generator, terrain, settings, random, biomes, seed, pos, false), new HashMap<>());
+                int solid = count(generate(generator, terrain, settings, random, biomes, seed, pos, false, structures), new HashMap<>());
                 if (solid >= MIN_SOLID_PER_CHUNK) {
                     found.put(pos, solid);
                 }
@@ -196,16 +199,16 @@ public final class NativeBodySampler {
         DensityFunction density = random.router().finalDensity();
         NoiseSettings noise = settings.noiseSettings();
         int[] budget = {DENSITY_BUDGET};
-        searchRings(1024, 8192, density, noise, generator, settings, random, biomes, seed, found, budget);
+        searchRings(1024, 8192, density, noise, generator, settings, random, biomes, seed, found, budget, structures);
         if (found.size() < SAMPLE_CHUNKS) {
-            searchRings(0, 1024, density, noise, generator, settings, random, biomes, seed, found, budget);
+            searchRings(0, 1024, density, noise, generator, settings, random, biomes, seed, found, budget, structures);
         }
         return found;
     }
 
     private static void searchRings(int from, int to, DensityFunction density, NoiseSettings noise, NoiseBasedChunkGenerator generator,
                                     NoiseGeneratorSettings settings, RandomState random, Registry<Biome> biomes, long seed,
-                                    Map<ChunkPos, Integer> found, int[] budget) {
+                                    Map<ChunkPos, Integer> found, int[] budget, StructureManager structures) {
         for (int radius = from; radius <= to; radius += 64) {
             int steps = Math.max(1, (int) (2 * Math.PI * radius / 64));
             for (int i = 0; i < steps; i++) {
@@ -219,7 +222,7 @@ public final class NativeBodySampler {
                     continue;
                 }
                 ChunkPos pos = new ChunkPos(x >> 4, z >> 4);
-                int solid = count(generate(generator, null, settings, random, biomes, seed, pos, false), new HashMap<>());
+                int solid = count(generate(generator, null, settings, random, biomes, seed, pos, false, structures), new HashMap<>());
                 if (solid >= MIN_SOLID_PER_CHUNK) {
                     found.put(pos, solid);
                 }
@@ -250,33 +253,37 @@ public final class NativeBodySampler {
 
     private static Map<BlockState, Integer> sample(Holder<Biome> biome, @Nullable ChunkGenerator terrain,
                                                    NoiseGeneratorSettings settings, RandomState random,
-                                                   Registry<Biome> biomes, long seed, Map<ChunkPos, Integer> islands) {
+                                                   Registry<Biome> biomes, long seed, Map<ChunkPos, Integer> islands,
+                                                   StructureManager structures) {
         NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(new FixedBiomeSource(biome), Holder.direct(settings));
         Map<BlockState, Integer> counts = new HashMap<>();
         for (ChunkPos pos : islands.keySet()) {
-            count(generate(generator, terrain, settings, random, biomes, seed, pos, true), counts);
+            count(generate(generator, terrain, settings, random, biomes, seed, pos, true, structures), counts);
         }
         return counts;
     }
 
-    private static ChunkAccess generate(NoiseBasedChunkGenerator generator, @Nullable ChunkGenerator terrain,
-                                        NoiseGeneratorSettings settings, RandomState random, Registry<Biome> biomes, long seed,
-                                        ChunkPos pos, boolean surface) {
-        LevelHeightAccessor height = terrain != null ? LevelHeightAccessor.create(terrain.getMinY(), terrain.getGenDepth())
-                : LevelHeightAccessor.create(settings.noiseSettings().minY(), settings.noiseSettings().height());
-        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height, biomes, null);
-        StructureManager noStructures = new StructureManager(null, null, null) {
+    private static StructureManager noStructures(@Nullable LevelAccessor level) {
+        return new StructureManager(level, null, null) {
             @Override
             public List<StructureStart> startsForStructure(ChunkPos chunkPos, Predicate<Structure> predicate) {
                 return List.of();
             }
         };
-        generator.createBiomes(random, Blender.empty(), noStructures, chunk).join();
+    }
+
+    private static ChunkAccess generate(NoiseBasedChunkGenerator generator, @Nullable ChunkGenerator terrain,
+                                        NoiseGeneratorSettings settings, RandomState random, Registry<Biome> biomes, long seed,
+                                        ChunkPos pos, boolean surface, StructureManager structures) {
+        LevelHeightAccessor height = terrain != null ? LevelHeightAccessor.create(terrain.getMinY(), terrain.getGenDepth())
+                : LevelHeightAccessor.create(settings.noiseSettings().minY(), settings.noiseSettings().height());
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height, biomes, null);
+        generator.createBiomes(random, Blender.empty(), structures, chunk).join();
         chunk.setPersistedStatus(ChunkStatus.BIOMES);
-        (terrain != null ? terrain : generator).fillFromNoise(Blender.empty(), random, noStructures, chunk).join();
+        (terrain != null ? terrain : generator).fillFromNoise(Blender.empty(), random, structures, chunk).join();
         chunk.setPersistedStatus(ChunkStatus.NOISE);
         if (surface) {
-            generator.buildSurface(chunk, new WorldGenerationContext(generator, chunk), random, noStructures,
+            generator.buildSurface(chunk, new WorldGenerationContext(generator, chunk), random, structures,
                     new BiomeManager(chunk, BiomeManager.obfuscateSeed(seed)), biomes, Blender.empty());
         }
         return chunk;
