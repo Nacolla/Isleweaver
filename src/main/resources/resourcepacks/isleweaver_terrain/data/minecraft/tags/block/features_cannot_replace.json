@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "quark:myalite", "required": false },
+    { "id": "quark:dusky_myalite", "required": false },
+    { "id": "quark:myalite_crystal", "required": false }
+  ]
+}

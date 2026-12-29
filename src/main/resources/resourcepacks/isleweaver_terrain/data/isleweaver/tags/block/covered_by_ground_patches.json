@@ -1,0 +1,6 @@
+{
+  "values": [
+    { "id": "quark:chorus_weeds", "required": false },
+    { "id": "quark:chorus_twist", "required": false }
+  ]
+}

@@ -9,6 +9,10 @@ import net.neoforged.fml.ModList;
 
 public final class PhantasmProfiles {
     private static final String MOD = "phantasm";
+    public static final ResourceLocation SHATTERED_TOWER = ResourceLocation.fromNamespaceAndPath(MOD, "shattered_tower");
+    private static final int START_OVER_GROUND = 60;
+    private static final int TOP_OVER_GROUND = 79;
+    public static final int SHATTERED_TOWER_RISE = TOP_OVER_GROUND - START_OVER_GROUND;
 
     private PhantasmProfiles() {}
 
@@ -23,6 +27,14 @@ public final class PhantasmProfiles {
                         .floatEnvelope(57)
                         .build());
 
-        Isleweaver.LOGGER.debug("[Isleweaver] Registered End's Phantasm End structure integration profiles (1).");
+        BeyondForeignStructureProfiles.register(
+                SHATTERED_TOWER,
+                StructureIntegrationProfile.builder(Anchor.FLOATING)
+                        .carve(false)
+                        .selfHollowing(true)
+                        .floatEnvelope(SHATTERED_TOWER_RISE)
+                        .build());
+
+        Isleweaver.LOGGER.debug("[Isleweaver] Registered End's Phantasm End structure integration profiles (2).");
     }
 }

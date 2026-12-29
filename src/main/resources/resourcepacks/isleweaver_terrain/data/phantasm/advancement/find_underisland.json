@@ -1,0 +1,164 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "phantasm"
+    }
+  ],
+  "parent": "phantasm:find_dreaming_den",
+  "criteria": {
+    "is_underisland": {
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:any_of",
+            "terms": [
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 1,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 2,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 3,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 4,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 5,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 6,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 7,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 8,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 9,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 10,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 11,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              },
+              {
+                "condition": "minecraft:location_check",
+                "offsetY": 12,
+                "predicate": {
+                  "biomes": "phantasm:dreaming_den",
+                  "block": {
+                    "blocks": "phantasm:oblivion"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "announce_to_chat": true,
+    "description": {
+      "translate": "advancement.phantasm.find_underisland.desc"
+    },
+    "frame": "goal",
+    "hidden": false,
+    "icon": {
+      "id": "phantasm:oblivion"
+    },
+    "show_toast": true,
+    "title": {
+      "translate": "advancement.phantasm.find_underisland"
+    }
+  },
+  "requirements": [
+    [
+      "is_underisland"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,5 +1,9 @@
 package com.thebeyond.isleweaver.mixin.quark;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.thebeyond.isleweaver.compat.betterend.LakeLayer;
+import com.thebeyond.isleweaver.compat.quark.SpireSeat;
+
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Random;
@@ -32,7 +36,7 @@ public abstract class SpiralSpireGeneratorMixin {
     private static boolean isleweaver$reflectInit;
     private static boolean isleweaver$reflectOk;
 
-    private static boolean isleweaver$initReflect() {
+    private static synchronized boolean isleweaver$initReflect() {
         if (isleweaver$reflectInit) return isleweaver$reflectOk;
         isleweaver$reflectInit = true;
         try {
@@ -45,6 +49,11 @@ public abstract class SpiralSpireGeneratorMixin {
             isleweaver$reflectOk = false;
         }
         return isleweaver$reflectOk;
+    }
+
+    @ModifyExpressionValue(method = "makeSpike", at = @At(value = "INVOKE", target = "Ljava/util/Random;nextInt(I)I", ordinal = 0))
+    private int isleweaver$fitUnderRoof(int extra, WorldGenRegion world, ChunkGenerator generator, Random random, BlockPos pos) {
+        return LakeLayer.isBeyond(world) ? Math.min(extra, SpireSeat.highest(world) - pos.getY()) : extra;
     }
 
     @Inject(
@@ -77,12 +86,15 @@ public abstract class SpiralSpireGeneratorMixin {
 
         BlockPos pos = chunkCorner.offset(random.nextInt(16), 256, random.nextInt(16));
 
-        while (world.getBlockState(pos).getBlock() != Blocks.END_STONE) {
+        boolean beyond = LakeLayer.isBeyond(world);
+        if (beyond) pos = SpireSeat.ground(world, pos.getX(), pos.getZ());
+        while (pos != null && world.getBlockState(pos).getBlock() != Blocks.END_STONE) {
             pos = pos.below();
-            if (pos.getY() < 10) {
-                ci.cancel();
-                return;
-            }
+            if (pos.getY() < 10) pos = null;
+        }
+        if (pos == null) {
+            ci.cancel();
+            return;
         }
 
         Holder<Biome> biome = world.getBiomeManager().getBiome(pos);
@@ -97,7 +109,8 @@ public abstract class SpiralSpireGeneratorMixin {
             return;
         }
 
-        makeSpike(world, generator, random, pos);
+        if (beyond) pos = SpireSeat.find(world, pos, random);
+        if (pos != null) makeSpike(world, generator, random, pos);
         ci.cancel();
     }
 }

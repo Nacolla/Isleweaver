@@ -4,6 +4,7 @@ import com.thebeyond.api.worldgen.BeyondEndBiomeSourceApi;
 import com.thebeyond.isleweaver.Isleweaver;
 import com.thebeyond.isleweaver.IsleweaverConfig;
 import com.thebeyond.isleweaver.compat.biomesoplenty.BopBiomeConfigFilter;
+import com.thebeyond.isleweaver.compat.phantasm.PhantasmBiomeConfigFilter;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -78,6 +79,7 @@ public final class EndBiomeToggle {
 
         List<ResourceKey<Biome>> judged = candidates.keySet().stream().filter(k -> !off.containsKey(k) && !base.contains(k)).toList();
         BopBiomeConfigFilter.disabledAmong(judged).forEach(k -> off.put(k, "BoP"));
+        PhantasmBiomeConfigFilter.disabledAmong(judged).forEach(k -> off.put(k, "Phantasm"));
 
         long foreign = candidates.keySet().stream().filter(k -> !base.contains(k)).count();
         if (foreign > 0 && candidates.keySet().stream().filter(k -> !base.contains(k)).allMatch(off::containsKey)) {

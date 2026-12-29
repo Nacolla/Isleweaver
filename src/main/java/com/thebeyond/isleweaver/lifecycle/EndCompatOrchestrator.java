@@ -48,7 +48,7 @@ public final class EndCompatOrchestrator {
 
         try {
             List<Resource> stack = server.getResourceManager().getResourceStack(END_DIMENSION);
-            if (stack.isEmpty()) {
+            if (stack.isEmpty() && server.getResourceManager().getResource(END_DIMENSION).isEmpty()) {
                 Isleweaver.LOGGER.warn("[Isleweaver] Soup mode active but no pack provides {}, End dimension will be vanilla", END_DIMENSION);
             } else {
                 List<String> sources = stack.stream().map(Resource::sourcePackId).toList();

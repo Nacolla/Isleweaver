@@ -77,18 +77,20 @@ public final class EndBiomeInjector {
         private static final int SAMPLE_REACH = 2048;
         private static final int SAMPLE_STEP = 64;
 
-        public final Holder<Biome> trueVoid;
-        public final Holder<Biome> thePaths;
-        public final int bottomLayerTop;
+        public final BiomeSource source;
         public final boolean behindWover;
+        private final Holder<Biome> trueVoid;
+        private final Holder<Biome> thePaths;
+        private final int bottomLayerTop;
         private final List<Holder<Biome>> beyondZones;
         private volatile List<Holder<Biome>> zones;
         private volatile boolean observed;
         private volatile Thread observer;
         private final VoronoiNoise zoneNoise;
 
-        public VanillaEndHolders(Holder<Biome> trueVoid, Holder<Biome> thePaths, int bottomLayerTop,
+        public VanillaEndHolders(BiomeSource source, Holder<Biome> trueVoid, Holder<Biome> thePaths, int bottomLayerTop,
                                   List<Holder<Biome>> beyondZones, int providers, long seed, boolean behindWover) {
+            this.source = source;
             this.trueVoid = trueVoid;
             this.thePaths = thePaths;
             this.bottomLayerTop = bottomLayerTop;
@@ -104,7 +106,32 @@ public final class EndBiomeInjector {
             return observer == Thread.currentThread();
         }
 
-        public void observe(TheEndBiomeSource source, Climate.Sampler sampler) {
+        public Holder<Biome> replacing(Holder<Biome> original, int x, int y, int z, Climate.Sampler sampler) {
+            boolean islets = original.is(Biomes.SMALL_END_ISLANDS);
+            boolean land = original.is(Biomes.END_HIGHLANDS) || original.is(Biomes.END_MIDLANDS)
+                    || original.is(Biomes.END_BARRENS);
+            return islets || land ? pick(x, y, z, sampler, islets) : null;
+        }
+
+        public Holder<Biome> pick(int x, int y, int z, Climate.Sampler sampler, boolean islets) {
+            int blockX = QuartPos.toBlock(x);
+            int blockZ = QuartPos.toBlock(z);
+            int sectionX = SectionPos.blockToSectionCoord(blockX);
+            int sectionZ = SectionPos.blockToSectionCoord(blockZ);
+            boolean centralIsland = (long) sectionX * sectionX + (long) sectionZ * sectionZ <= 4096L;
+            if (centralIsland) return null;
+            if (QuartPos.toBlock(y) < bottomLayerTop) return thePaths;
+            if (islets) {
+                // vanilla picks its biomes from the erosion at the chunk's centre, so True Void reads it at the same spot
+                double erosion = sampler.erosion().compute(
+                        new DensityFunction.SinglePointContext((sectionX * 2 + 1) * 8, 0, (sectionZ * 2 + 1) * 8));
+                return erosion < -0.35 ? trueVoid : null;
+            }
+            observe(sampler);
+            return zoneAt(blockX, blockZ);
+        }
+
+        private void observe(Climate.Sampler sampler) {
             if (observed) return;
             synchronized (this) {
                 if (observed) return;
@@ -123,7 +150,7 @@ public final class EndBiomeInjector {
             }
         }
 
-        private static Set<String> landProviders(TheEndBiomeSource source, Climate.Sampler sampler) {
+        private static Set<String> landProviders(BiomeSource source, Climate.Sampler sampler) {
             Set<String> providers = new TreeSet<>();
             Map<String, String> owners = new HashMap<>();
             int qy = QuartPos.fromBlock(64);
@@ -144,7 +171,7 @@ public final class EndBiomeInjector {
             return providers;
         }
 
-        public Holder<Biome> zoneAt(int blockX, int blockZ) {
+        private Holder<Biome> zoneAt(int blockX, int blockZ) {
             List<Holder<Biome>> current = zones;
             long id = zoneNoise.getCell(blockX, blockZ, 1.0 / ZONE_SIZE).cellId();
             return current.get((int) Math.floorMod((id * 0x9E3779B97F4A7C15L) >>> 33, (long) current.size()));
@@ -182,9 +209,9 @@ public final class EndBiomeInjector {
         BiomeSource biomeSource = WoverFallback.unwrap(outer);
         Set<ResourceKey<Biome>> off = disabledBeyondBiomes(registryAccess.registryOrThrow(Registries.BIOME));
 
-        if (biomeSource instanceof MultiNoiseBiomeSource multiNoise) {
+        if (biomeSource instanceof MultiNoiseBiomeSource multiNoise && !isFlat(multiNoise)) {
             injectIntoMultiNoise(multiNoise, registryAccess, off);
-        } else if (biomeSource instanceof TheEndBiomeSource) {
+        } else if (biomeSource instanceof TheEndBiomeSource || biomeSource instanceof MultiNoiseBiomeSource) {
             setupVanillaEnd(biomeSource, registryAccess, endStem.type().value().minY() + BOTTOM_LAYER_HEIGHT,
                     server.getWorldData().worldGenOptions().seed(), off, biomeSource != outer);
         } else {
@@ -211,6 +238,13 @@ public final class EndBiomeInjector {
                     BEYOND_DISABLED.location(), off.stream().map(ResourceKey::location).toList());
         }
         return off;
+    }
+
+    // a land box with a single continentalness cannot be cut into slices, because the first one would win everywhere
+    private static boolean isFlat(MultiNoiseBiomeSource source) {
+        return source.parameters.map(direct -> direct, preset -> preset.value().parameters()).values().stream()
+                .filter(entry -> entry.getSecond().is(Biomes.END_HIGHLANDS)).map(entry -> entry.getFirst().continentalness())
+                .anyMatch(cont -> cont.min() == cont.max());
     }
 
     private static void injectIntoMultiNoise(MultiNoiseBiomeSource multiNoise, RegistryAccess registryAccess,
@@ -257,7 +291,8 @@ public final class EndBiomeInjector {
             return;
         }
 
-        vanillaEndHolders = new VanillaEndHolders(trueV, paths, bottomLayerTop, beyondZones, otherProviders.size(), seed, behindWover);
+        vanillaEndHolders = new VanillaEndHolders(biomeSource, trueV, paths, bottomLayerTop, beyondZones,
+                otherProviders.size(), seed, behindWover);
         Isleweaver.LOGGER.debug("[Isleweaver] Vanilla End land estimated from tags for {} other biome provider(s) {}, {}",
                 otherProviders.size(), otherProviders, behindWover ? "kept behind WorldWeaver" : "observed at the first land query");
 
@@ -269,7 +304,8 @@ public final class EndBiomeInjector {
         ImmutableSet<Holder<Biome>> finalBiomes = ImmutableSet.copyOf(allBiomes);
         biomeSource.possibleBiomes = Suppliers.memoize(() -> finalBiomes);
 
-        Isleweaver.LOGGER.debug("[Isleweaver] Set up vanilla End biome injection (TheEndBiomeSourceMixin active)");
+        Isleweaver.LOGGER.debug("[Isleweaver] Set up End biome injection by zones into {}",
+                biomeSource.getClass().getSimpleName());
     }
 
     private static Set<String> foreignEndNamespaces(Registry<Biome> registry, BiomeSource source) {

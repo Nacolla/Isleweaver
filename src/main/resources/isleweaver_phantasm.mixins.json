@@ -5,8 +5,17 @@
   "refmap": "isleweaver.refmap.json",
   "mixins": [
     "CrystalSpikeFeatureMixin",
+    "CrystieEntityMixin",
     "DragonMintBlockMixin",
-    "ModGameEventsMixin"
+    "EndRuinPieceMixin",
+    "EndRuinStructureMixin",
+    "EndTravelMixin",
+    "HangingFeatureMixin",
+    "ModGameEventsMixin",
+    "ModMaterialRulesMixin",
+    "OblivineFeatureMixin",
+    "ShatteredTowerStartMixin",
+    "ShatteredTowerStructureMixin"
   ],
   "server": [],
   "injectors": {

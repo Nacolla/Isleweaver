@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 // without a height a feature checks its biome at the bottom of the world, so the steps before the plants get a heightmap
@@ -40,6 +41,13 @@ public final class EndFeatureHeightmapFix {
     private EndFeatureHeightmapFix() {}
 
     private static final int FIRST_EXCLUDED_STEP = 9;
+
+    private static final Map<PlacedFeature, List<PlacementModifier>> UNREGISTERED = new IdentityHashMap<>();
+
+    public static void clear() {
+        UNREGISTERED.forEach((pf, mods) -> ((PlacedFeatureAccessor) (Object) pf).isleweaver$setPlacement(mods));
+        UNREGISTERED.clear();
+    }
 
     public static void apply(MinecraftServer server) {
         RegistryAccess registryAccess = server.registryAccess();
@@ -74,6 +82,7 @@ public final class EndFeatureHeightmapFix {
         if (feature instanceof SpikeFeature || feature instanceof EndPlatformFeature) return false;
 
         List<PlacementModifier> mods = pf.placement();
+        if (id == null && mods.isEmpty()) return false;
         int biomeFilterIdx = -1;
         boolean hasRarity = false;
         boolean hasCount = false;
@@ -109,6 +118,7 @@ public final class EndFeatureHeightmapFix {
             int insertAt = biomeFilterIdx >= 0 ? biomeFilterIdx : updated.size();
             updated.add(insertAt, HeightmapPlacement.onHeightmap(Heightmap.Types.MOTION_BLOCKING));
         }
+        if (id == null) UNREGISTERED.put(pf, mods);
         ((PlacedFeatureAccessor) (Object) pf).isleweaver$setPlacement(List.copyOf(updated));
         return true;
     }

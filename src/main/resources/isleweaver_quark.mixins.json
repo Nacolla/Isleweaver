@@ -4,7 +4,11 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "isleweaver.refmap.json",
   "mixins": [
+    "BigStoneClusterGeneratorMixin",
+    "ChorusVegetationGeneratorMixin",
+    "ClusterShapeMixin",
     "SpiralSpireGeneratorMixin",
+    "VegetationPatchFeatureMixin",
     "ZetaGeneratorGetBiomeMixin"
   ],
   "server": [],

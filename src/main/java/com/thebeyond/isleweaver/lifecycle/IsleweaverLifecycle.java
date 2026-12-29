@@ -11,6 +11,7 @@ import com.thebeyond.isleweaver.compat.enderscape.EnderscapeBoundsPackContributi
 import com.thebeyond.isleweaver.compat.enderscape.PlacedFeatureRewriter;
 import com.thebeyond.isleweaver.compat.EndFeatureHeightmapFix;
 import com.thebeyond.isleweaver.compat.EndFeatureOrderNormalizer;
+import com.thebeyond.isleweaver.compat.TerrainPack;
 import com.thebeyond.isleweaver.compat.fabricend.FabricEndBiomeSurfaceContributor;
 import com.thebeyond.isleweaver.compat.oak.OakEndBiomeDiscoveryContributor;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -51,6 +52,7 @@ public final class IsleweaverLifecycle {
         if (enderLoaded) {
             EnderscapeBoundsPackContribution.contribute(event);
         }
+        TerrainPack.contribute(event);
         Isleweaver.LOGGER.debug(
                 "[Isleweaver] BeyondTerrainPackAssembleEvent: {} contribution(s) submitted",
                 event.getContributions().size());
@@ -60,6 +62,7 @@ public final class IsleweaverLifecycle {
     public static void onBeyondAboutToStart(BeyondServerLifecycleEvent.AboutToStart event) {
         com.thebeyond.isleweaver.compat.echovoids.HeightRangeColumn.clear();
         com.thebeyond.isleweaver.compat.betterend.MushroomAnchor.clear();
+        EndFeatureHeightmapFix.clear();
         if (!event.isBeyondTerrainActive()) return;
         com.thebeyond.isleweaver.compat.mes.MoogsEndStructuresProfiles.warmUp(event.getServer());
         if (ModList.get().isLoaded("enderscape")) {

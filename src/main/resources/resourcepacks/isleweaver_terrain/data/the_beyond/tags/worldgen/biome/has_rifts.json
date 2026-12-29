@@ -1,0 +1,8 @@
+{
+  "values": [
+    { "id": "phantasm:dreaming_den", "required": false },
+    { "id": "phantasm:acidburnt_abysses", "required": false },
+    { "id": "oaksend:wild_end", "required": false },
+    { "id": "oaksend:violet_forest", "required": false }
+  ]
+}

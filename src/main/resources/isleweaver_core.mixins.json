@@ -10,6 +10,7 @@
     "EndSurfaceRuleReassertMixin",
     "NoiseGeneratorSettingsAccessor",
     "TheEndBiomeSourceMixin",
+    "MultiNoiseBiomeSourceMixin",
     "MultiPackResourceManagerMixin",
     "JigsawStructureLiftMixin"
   ],
